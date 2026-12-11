@@ -1,13 +1,13 @@
 // Pure numerical models adapted from the two source repositories; no DOM or WebGL.
 export type ReactionKind = 'caco3' | 'fes';
-export type Parameters = { concentration: number; diameter: number; mass: number; temperature: number; k: number; order: number; efficiency: number; dissolved: number; gasCondition: 'ambient' | 'standard' };
+export type Parameters = { concentration: number; diameter: number; mass: number; temperature: number; solutionVolumeMl: number; k: number; order: number; efficiency: number; dissolved: number; gasCondition: 'ambient' | 'standard' };
 export type Point = { time: number; volume: number };
 export const levels = [0.5, 0.75, 1, 1.25, 1.5];
-export const defaults = (kind: ReactionKind): Parameters => ({ concentration: 1, diameter: 2, mass: kind === 'fes' ? 1.76 : 2, temperature: 25, k: .005, order: 1, efficiency: .86, dissolved: 125, gasCondition: 'ambient' });
+export const defaults = (kind: ReactionKind): Parameters => ({ concentration: 1, diameter: 2, mass: kind === 'fes' ? 1.76 : .25, temperature: 25, solutionVolumeMl: kind === 'fes' ? 100 : 25, k: .005, order: 1, efficiency: .86, dissolved: 125, gasCondition: 'ambient' });
 export const info = { fes: { solid: 'FeS', gas: 'H₂S', equation: 'FeS + 2HCl → FeCl₂ + H₂S↑' }, caco3: { solid: 'CaCO₃', gas: 'CO₂', equation: 'CaCO₃ + 2HCl → CaCl₂ + CO₂↑ + H₂O' } };
 export class Reaction {
   readonly p: Parameters;
-  readonly initialSolid: number; readonly initialAcid: number; readonly limit: number; readonly molarMass: number; readonly molarVolume: number;
+  readonly initialSolid: number; readonly initialAcid: number; readonly limit: number; readonly molarMass: number; readonly molarVolume: number; readonly solutionVolumeMl: number; readonly solutionVolumeL: number;
   readonly theoretical: number; readonly predicted: number;
   readonly table: {time: number; extent: number}[] = [{time: 0, extent: 0}];
   time = 0; extent = 0; done = false; history: Point[] = [{time: 0, volume: 0}];
@@ -17,7 +17,9 @@ export class Reaction {
     this.molarMass = kind === 'fes' ? 88 : 100.086;
     this.molarVolume = kind === 'fes' ? (p.gasCondition === 'ambient' ? 24790 : 22400) : 24465.4;
     this.initialSolid = this.p.mass / this.molarMass;
-    this.initialAcid = p.concentration * .1;
+    this.solutionVolumeMl = this.p.solutionVolumeMl;
+    this.solutionVolumeL = this.solutionVolumeMl / 1000;
+    this.initialAcid = p.concentration * this.solutionVolumeL;
     this.limit = Math.min(this.initialSolid, this.initialAcid / 2);
     this.theoretical = this.limit * this.molarVolume;
     this.predicted = this.measure(this.limit);
@@ -33,7 +35,7 @@ export class Reaction {
       this.initialRate = this.rate(0)*this.molarVolume;
     }
   }
-  concentration(x = this.extent) { return Math.max(0, (this.initialAcid-2*x)/.1); }
+  concentration(x = this.extent) { return Math.max(0, (this.initialAcid-2*x)/this.solutionVolumeL); }
   rate(x = this.extent) {
     const fraction = Math.max(0, 1-x/this.initialSolid), p=this.p;
     if (this.kind==='fes') return p.k*(2/p.diameter)*this.concentration(x)**p.order*fraction**(2/3);
