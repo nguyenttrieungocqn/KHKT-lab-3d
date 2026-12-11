@@ -115,7 +115,25 @@ export default function ReactionLab({kind}:{kind:ReactionKind}) {
         </p>
       </div>
       <div className="flex flex-wrap gap-2"><button className={btn} disabled={!locked} onClick={()=>save(true)}>Xuất CSV Excel (Việt Nam)</button><button className={btn} disabled={!locked} onClick={()=>save(false)}>Xuất CSV chuẩn (dấu phẩy)</button></div>
-      <div className="max-h-64 overflow-auto rounded-lg border border-slate-200"><table className="w-full min-w-[440px] border-separate border-spacing-x-8 text-right text-xs"><thead className="sticky top-0 bg-slate-100"><tr><th className="px-5 py-3">Thời gian (s)</th><th className="px-5 py-3">{label.gas} mô phỏng (mL)</th></tr></thead><tbody>{livePoints.slice(0,200).map((r,i)=><tr key={i} className="border-b border-slate-100"><td className="px-5 py-2">{fmt(r.time,3)} s</td><td className="px-5 py-2">{fmt(r.volume,3)} mL</td></tr>)}</tbody></table></div>{livePoints.length>200&&<p className="text-xs">Hiển thị 200 dòng đầu; CSV chứa toàn bộ dữ liệu.</p>}
+      <div className="max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {livePoints.slice(0,200).map((r,i)=>(
+            <article key={`${r.time}-${i}`} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+              <p className="border-b border-slate-100 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Bản ghi #{i+1}</p>
+              <div className="mt-2 space-y-2 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-slate-600">Thời gian</span>
+                  <strong className="text-right tabular-nums">{fmt(r.time,3)} s</strong>
+                </div>
+                <div className="flex items-start justify-between gap-3 border-t border-slate-100 pt-2">
+                  <span className="text-slate-600">{label.gas} mô phỏng</span>
+                  <strong className="text-right tabular-nums">{fmt(r.volume,3)} mL</strong>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>{livePoints.length>200&&<p className="text-xs">Hiển thị 200 dòng đầu; CSV chứa toàn bộ dữ liệu.</p>}
     </section>
     <section className={`${panel} space-y-3`}><h2 className="font-bold">2. Dữ liệu thực nghiệm và đối chiếu · {label.gas}</h2><div className="flex flex-wrap items-center gap-2"><label className={`${btn} cursor-pointer`}>Nạp CSV thực nghiệm <input type="file" accept=".csv,.txt,text/csv,text/plain" className="sr-only" onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(file)void importCSV(file);}}/></label><button className={btn} onClick={clearCSV}>Xóa CSV</button><span role="status" className="text-xs text-slate-600">{csvMessage||`time_s;${fes?'h2s':'co2'}_ml`}</span></div>
       <p className="text-xs text-slate-500">Chỉ đối chiếu các thời điểm nằm trong dữ liệu đã mô phỏng; dấu — nghĩa là chưa có dữ liệu hoặc không tính được sai số tương đối tại giá trị đo bằng 0.</p>
