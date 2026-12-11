@@ -84,8 +84,11 @@ export class Reaction {
 // Excel vi-VN: semicolon separates columns, comma separates decimal digits.
 export function serializeCSV(points: Point[], kind: ReactionKind, excel = true): string {
   const delimiter = excel ? ';' : ',';
+  const spacer = excel ? delimiter + delimiter : '';
   const numeric = (value: number) => excel ? String(value).replace('.', ',') : String(value);
-  return ['time_s'+delimiter+(kind==='fes'?'h2s_ml':'co2_ml'), ...points.map(p=>numeric(p.time)+delimiter+numeric(p.volume))].join('\r\n')+'\r\n';
+  // Excel export leaves columns B and C empty so the two measured variables
+  // appear visually separated in columns A and D. CSV-standard export stays compact.
+  return ['time_s'+spacer+delimiter+(kind==='fes'?'h2s_ml':'co2_ml'), ...points.map(p=>numeric(p.time)+spacer+delimiter+numeric(p.volume))].join('\r\n')+'\r\n';
 }
 export function parseCSV(text: string, kind: ReactionKind): Point[] {
   const lines=text.replace(/^\uFEFF/,'').trim().split(/\r\n|\n|\r/);
@@ -93,14 +96,15 @@ export function parseCSV(text: string, kind: ReactionKind): Point[] {
   if(directive) lines.shift();
   const header=(lines.shift()||'').trim();
   const expected=kind==='fes'?'h2s_ml':'co2_ml';
-  const match=header.match(/^"?time_s"?\s*([,;\t])\s*"?(co2_ml|h2s_ml)"?$/i);
-  if(!match||match[2].toLowerCase()!==expected) throw Error(`Cần tiêu đề time_s;${expected} (đúng loại khí)`);
+  const headerDelimiter=header.includes(';')?';':header.includes('\t')?'\t':',';
+  const headerCells=header.split(headerDelimiter).map(c=>c.trim().replace(/^"|"$/g,'')).filter(Boolean);
+  if(headerCells.length!==2||headerCells[0].toLowerCase()!=='time_s'||headerCells[1].toLowerCase()!==expected) throw Error(`Cần tiêu đề time_s;${expected} (đúng loại khí)`);
   const points=new Map<number,number>(); let last=-1;
   for(const [index,line] of lines.entries()) {
     if(!line.trim()) continue;
     const delim=line.includes(';')?';':line.includes('\t')?'\t':',';
-    const cells=delim===','?line.match(/^\s*("[^"]*"|[^,"]*)\s*,\s*("[^"]*"|[^,"]*)\s*$/)?.slice(1):line.split(delim);
-    const nums=cells?.map(c=>{const v=c.trim().replace(/^"|"$/g,'').trim();return v&&/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i.test(v)?Number(v.replace(',','.')):NaN;});
+    const cells=line.split(delim).map(c=>c.trim()).filter(Boolean);
+    const nums=cells.map(c=>{const v=c.replace(/^"|"$/g,'').trim();return v&&/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i.test(v)?Number(v.replace(',','.')):NaN;});
     if(nums?.length!==2||nums.some(v=>!Number.isFinite(v)||v<0)) throw Error(`Dòng dữ liệu ${index+1}: cần hai số hữu hạn, không âm`);
     const [t,v]=nums;
     if(kind==='caco3'&&t<=last) throw Error('Thời gian phải tăng dần');
