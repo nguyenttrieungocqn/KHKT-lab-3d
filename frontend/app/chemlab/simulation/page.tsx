@@ -28,10 +28,10 @@ const Simulation = () => {
     // Activity logging removed from mount to prevent inaccurate stats
     // logActivity is now triggered on interaction
 
-    const simulations: { id: number; title: string; icon: ReactNode; description: string; iframeUrl?: string; reaction?: ReactionKind }[] = [
+    const simulations: { id: number; title: string; icon: ReactNode; description: string; iframeUrl?: string; modelUrl?: string; reaction?: ReactionKind }[] = [
         {
             id: 16, title: 'CaCO₃ + HCl', icon: <FlaskConical className="w-5 h-5" />,
-            description: 'CaCO₃ + 2HCl → CaCl₂ + CO₂↑ + H₂O. Khảo sát động học và thể tích khí CO₂.', reaction: 'caco3',
+            description: 'CaCO₃ + 2HCl → CaCl₂ + CO₂↑ + H₂O. Khảo sát động học, thể tích khí CO₂ và đối chiếu số liệu thực nghiệm.', modelUrl: '/simulations/caco3-hcl/index.html',
         },
         {
             id: 17, title: 'FeS + HCl', icon: <FlaskConical className="w-5 h-5" />,
@@ -205,12 +205,12 @@ const Simulation = () => {
                             <ReactionLab key={selectedSimulation.reaction} kind={selectedSimulation.reaction} />
                         ) : (<iframe
                             key={selectedSimulation.id}
-                            src={selectedSimulation.iframeUrl}
+                            src={selectedSimulation.modelUrl ?? selectedSimulation.iframeUrl}
                             className="w-full h-full rounded-lg"
                             style={{ border: 'none' }}
                             allowFullScreen
                             allow="autoplay; fullscreen; xr-spatial-tracking"
-                            loading="lazy"
+                            loading={selectedSimulation.modelUrl ? "eager" : "lazy"}
                             title={selectedSimulation.title}
                         />)}
                     </div>

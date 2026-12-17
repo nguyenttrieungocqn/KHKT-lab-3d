@@ -1,0 +1,2241 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Phòng thí nghiệm hóa học 3D mô phỏng phản ứng CaCO3 và HCl, thu khí CO2." />
+  <link rel="icon" href="data:," />
+  <title>Phòng thí nghiệm 3D | CaCO₃ + HCl</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 14px/1.5 Inter, system-ui, sans-serif;
+      color: #e4eefb;
+      background: #091422;
+      --muted: #90a8c1;
+      --line: #25384f;
+      --cyan: #48d5e5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 10% 0,#10293850,transparent 50%), radial-gradient(ellipse at 95% 0,#24355650,transparent 45%);
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .app { max-width: 1500px; margin: auto; padding: 24px; }
+    .topbar, .brand, .equation, .control-head, .btn-row, .speed-row, .speed-buttons,
+    .visual-top, .scene-caption, .chart-head, .result-row, .progress-top, .toolbar-actions {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .topbar { margin-bottom: 18px; }
+    .brand { justify-content: flex-start; gap: 14px; }
+    .brand-mark {
+      display: grid; place-items: center; width: 52px; height: 52px;
+      background: linear-gradient(135deg,#67e6dc,#67b5ff); color: #082239;
+      font-size: 27px; border-radius: 16px; flex: 0 0 auto;
+    }
+    h1 { font-size: 27px; line-height: 1.2; margin: 0 0 4px; }
+    .subtitle, .top-chip, .visual-sub, .hint, .range-scale, .scene-caption,
+    .metric-label, .metric-foot, .chart-foot, .result-row>span, .progress-top, .footer {
+      color: var(--muted); font-size: 12px;
+    }
+    .top-chip { border: 1px solid var(--line); border-radius: 24px; padding: 8px 12px; white-space: nowrap; }
+    .equation {
+      justify-content: flex-start; flex-wrap: wrap; padding: 14px 16px;
+      border: 1px solid var(--line); border-radius: 15px; margin-bottom: 18px; background: #0d1a2b;
+    }
+    .equation .label { max-width: 100%; font-size: 12px; color: var(--muted); margin-right: 8px; }
+    .equation strong { max-width: 100%; font-size: 17px; overflow-wrap: anywhere; }
+    .arrow { color: var(--cyan); font-size: 20px; }
+    .layout { display: grid; grid-template-columns: 310px minmax(0,1fr); gap: 18px; }
+    .panel { background: #0e1b2d; border: 1px solid var(--line); border-radius: 18px; min-width: 0; }
+    .controls { align-self: start; padding: 19px; }
+    .section-heading {
+      font-size: 14px; margin: 0 0 14px; display: flex; justify-content: space-between;
+      align-items: center; gap: 10px;
+    }
+    .section-heading small { font-size: 11px; font-weight: 400; color: var(--muted); }
+    .control { margin-bottom: 16px; }
+    .control-head { margin-bottom: 6px; font-size: 13px; }
+    output, .value { color: var(--cyan); font-weight: 700; }
+    input[type=range] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+    .range-scale { font-size: 10px; margin-top: 4px; }
+    select {
+      width: 100%; padding: 11px; border-radius: 10px; background: #101f35;
+      border: 1px solid var(--line); color: #e4eefb;
+    }
+    .fixed-note {
+      display: flex; justify-content: space-between; gap: 8px; padding: 9px;
+      border: 1px dashed var(--line); border-radius: 9px; color: var(--muted);
+      font-size: 12px; margin-bottom: 16px;
+    }
+    .fixed-note strong { color: #d9e8fb; text-align: right; }
+    button {
+      border: 1px solid #35516e; border-radius: 10px; color: #e2f0ff;
+      background: #203b54; padding: 9px 12px;
+    }
+    button:hover { filter: brightness(1.12); }
+    button:disabled { opacity: .5; cursor: default; }
+    .btn { flex: 1; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .primary { background: linear-gradient(110deg,#60e2d7,#60bdf8); color: #042238; border: 0; }
+    .secondary { background: #203b54; }
+    .stopcock-btn { width: 100%; margin: 0 0 16px; min-height: 42px; }
+    .stopcock-btn.is-open { background: linear-gradient(110deg,#f1bf63,#ef935e); color: #2a1a08; border: 0; }
+    .btn-row { gap: 7px; }
+    .speed-row { margin: 16px 0; font-size: 12px; color: var(--muted); }
+    .speed-buttons { gap: 5px; }
+    .speed-btn { padding: 5px 9px; font-size: 11px; background: transparent; }
+    .speed-btn.active { background: var(--cyan); color: #062532; }
+    .hint { border-top: 1px solid var(--line); padding-top: 12px; margin: 0; font-size: 11px; }
+    .workspace { min-width: 0; }
+    .layout, .controls, .workspace { min-width: 0; }
+    .controls { overflow-wrap: anywhere; }
+    .control-head { min-width: 0; flex-wrap: wrap; }
+    .control-head label { min-width: 0; overflow-wrap: anywhere; }
+    .visual-panel {
+      position: relative; height: 430px; background: radial-gradient(ellipse at center,#10273b,#091523);
+      overflow: hidden;
+    }
+    #canvas-container { position: relative; width: 100%; height: 100%; min-height: 360px; touch-action: none; user-select: none; }
+    #canvas-container > canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+    #labels-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+    .visual-top { position: absolute; top: 14px; left: 18px; right: 18px; z-index: 5; pointer-events: none; align-items: flex-start; flex-wrap: wrap; }
+    .visual-top > div:first-child { min-width: 0; max-width: 100%; }
+    .visual-title { max-width: 100%; font-size: 13px; font-weight: 800; letter-spacing: .04em; overflow-wrap: anywhere; }
+    .visual-sub { max-width: 100%; font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+    .visual-top .live-state { max-width: 100%; white-space: normal; }
+    .live-state { display: flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 20px; font-size: 11px; background: #091523e8; }
+    .dot { display: inline-block; width: 7px; height: 7px; background: #8ca0b8; border-radius: 50%; flex: 0 0 auto; }
+    .dot.running { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); animation: pulse 1.1s infinite; }
+    .dot.done { background: #9ed87a; box-shadow: 0 0 9px #9ed87a80; }
+    @keyframes pulse { 50% { opacity: .4; } }
+    .toolbar-actions { justify-content: flex-end; pointer-events: auto; gap: 5px; }
+    .mode-switch { display: flex; gap: 4px; background: #081524d9; border: 1px solid var(--line); padding: 3px; border-radius: 10px; }
+    .mode-btn { padding: 6px 9px; font-size: 10px; background: transparent; border-color: transparent; white-space: nowrap; }
+    .mode-btn.active { background: var(--cyan); color: #062532; }
+    .small-action { padding: 6px 9px; font-size: 10px; background: #172c40; }
+    #camera-bar { position: absolute; left: 16px; bottom: 44px; display: flex; flex-wrap: wrap; gap: 5px; z-index: 5; }
+    .cam-btn { padding: 5px 9px; background: #091523e8; font-size: 10px; }
+    .cam-btn.active { background: var(--cyan); color: #062532; border-color: var(--cyan); }
+    .scene-hint { position: absolute; left: 16px; bottom: 10px; z-index: 4; color: var(--muted); font-size: 10px; pointer-events: none; }
+    .molecule-legend {
+      position: absolute; left: 16px; bottom: 12px; z-index: 5; max-width: 400px;
+      padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+      background: #071523e8; color: #dbeafe; font-size: 10px;
+    }
+    .molecule-legend strong { color: var(--cyan); display: block; margin-bottom: 5px; }
+    .legend-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px 10px; }
+    .legend-item { white-space: nowrap; }
+    .label-3d { position: absolute; max-width: calc(100% - 24px); transform: translate(-50%,-100%); pointer-events: none; transition: opacity .2s ease; z-index: 4; }
+    .label-badge { max-width: 100%; background: #0f172adc; backdrop-filter: blur(6px); border: 1px solid #38bdf875; color: #f8fafc; font-size: 10px; font-weight: 600; line-height: 1.35; padding: 4px 7px; border-radius: 6px; white-space: normal; overflow-wrap: anywhere; text-align: center; box-shadow: 0 4px 12px #0006; }
+    .label-dot { width: 7px; height: 7px; background: #38bdf8; border: 1.5px solid #fff; border-radius: 50%; margin: 3px auto 0; }
+    .scene-caption { position: absolute; right: 16px; bottom: 11px; z-index: 4; color: var(--muted); font-size: 10px; pointer-events: none; }
+    .metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 11px; margin: 16px 0; }
+    .metric { min-width: 0; overflow: hidden; padding: 13px 15px; }
+    .metric-label, .metric-foot { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+    .metric-label { font-size: 10px; line-height: 1.4; }
+    .metric-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px; min-width: 0; font-size: 26px; font-weight: 750; margin: 14px 0 0; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .metric-value > span { min-width: 0; overflow-wrap: anywhere; }
+    .metric-unit { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 0; }
+    .metric-foot { font-size: 10px; margin-top: 4px; line-height: 1.4; }
+    .bottom-grid { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(280px,1fr); gap: 16px; }
+    .chart-panel, .result-panel { padding: 17px; }
+    .chart-head { align-items: flex-start; flex-wrap: wrap; }
+    .chart-head .section-heading { margin: 0; }
+    .chart-foot { font-size: 10px; margin-top: 9px; }
+    #co2-chart { display: block; width: 100%; height: 215px; margin-top: 10px; }
+    .result-row { padding: 10px 0; border-bottom: 1px solid #213248; font-size: 11px; align-items: flex-start; }
+    .result-row>span { font-size: 11px; max-width: 58%; }
+    .result-row strong { text-align: right; font-size: 11px; max-width: 48%; font-variant-numeric: tabular-nums; }
+    .progress-wrap { margin-top: 17px; }
+    .progress-top { font-size: 10px; }
+    .progress { height: 7px; background: #1c334b; border-radius: 5px; overflow: hidden; margin-top: 6px; }
+    #progress-bar { height: 100%; background: var(--cyan); width: 0; transition: width .15s; }
+    .formula-box { margin-top: 15px; padding: 12px; background: #0a1726; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; text-align: center; }
+    .formula-box strong { color: #e9f7ff; letter-spacing: .02em; }
+    .formula-box small { display: block; color: var(--muted); margin-top: 5px; font-size: 10px; }
+    .note-box { font-size: 10px; color: #a9bfd4; border: 1px solid var(--line); background: #0c1a2b; border-radius: 13px; padding: 13px; margin-top: 16px; }
+    .note-box strong { color: #c5eaf1; }
+    .footer { text-align: center; font-size: 10px; margin-top: 16px; }
+    .hidden { display: none !important; }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    @media(max-width:1150px) {
+      .layout { grid-template-columns: 270px minmax(0,1fr); }
+      .bottom-grid { grid-template-columns: 1fr; }
+      .top-chip { display: none; }
+      .metric { padding: 12px 9px; }
+      .metric-value { font-size: 22px; }
+      .toolbar-actions { flex-wrap: wrap; }
+    }
+    @media(max-width:760px) {
+      .app { padding: 14px; }
+      .layout { grid-template-columns: 1fr; }
+      .controls { order: 0; }
+      .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      h1 { font-size: 21px; }
+      .subtitle { font-size: 10px; }
+      .visual-panel { height: 400px; }
+      .scene-caption { font-size: 9px; }
+      .equation { gap: 7px; }
+      .equation .label { width: 100%; }
+      .visual-top { display: block; }
+      .toolbar-actions { justify-content: flex-start; margin-top: 10px; }
+      #camera-bar { bottom: 54px; }
+      .scene-hint { display: none; }
+      .scene-caption { left: 15px; right: 15px; }
+      .molecule-legend { right: 12px; max-width: none; }
+      .legend-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    }
+
+    .environment-heading { margin: 6px 0 10px; padding-top: 9px; border-top: 1px solid var(--line); }
+    .environment-hint { border-top: 0; padding-top: 0; margin: -5px 0 14px; }
+    .csv-panel { padding: 17px; margin-top: 16px; }
+    .csv-panel .section-heading { margin: 0 0 4px; }
+    .csv-status { color: var(--muted); font-size: 11px; text-align: right; }
+    .csv-condition-strip { margin-top: 13px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: #0a1726; color: #dceaf8; font-size: 11px; line-height: 1.7; }
+    .csv-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .csv-actions button:disabled { opacity: .45; cursor: not-allowed; }
+    .csv-upload { display: inline-flex; align-items: center; }
+    .csv-upload input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
+    .csv-format-note { line-height: 1.7; }
+    .csv-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; margin-top: 12px; }
+    .csv-summary > div { min-width: 0; display: grid; gap: 4px; padding: 10px; border: 1px solid var(--line); background: #0a1726; border-radius: 9px; }
+    .csv-summary span { color: var(--muted); font-size: 10px; }
+    .csv-summary strong { color: #e4eefb; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .csv-table-wrap { max-height: 310px; overflow: auto; margin-top: 13px; border: 1px solid var(--line); border-radius: 10px; }
+    .csv-table { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 10px 0; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .csv-table th { position: sticky; top: 0; z-index: 1; background: #101f35; color: #bcd0e4; white-space: normal; line-height: 1.4; text-align: right; padding: 11px 10px; }
+    .csv-table td { color: #dce8f4; text-align: right; white-space: nowrap; padding: 9px 10px; border-bottom: 1px solid #203348; }
+    .csv-table td:first-child, .csv-table th:first-child { text-align: left; }
+    .csv-table .csv-empty { text-align: center; color: var(--muted); padding: 20px; }
+    @media(max-width:760px) {
+      .csv-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .csv-status { width: 100%; text-align: left; }
+      .csv-table { border-spacing: 5px 0; }
+    }
+
+    /* KHKT reference-inspired light dashboard; keep the existing 3D apparatus renderer. */
+    :root{color-scheme:light;color:#172235;background:#f1f5f9;--muted:#64748b;--line:#e2e8f0;--cyan:#0d9488}
+    body{color:#172235;background:#f1f5f9}.app{max-width:1500px;padding:18px 20px 24px}.topbar{display:none}
+    .equation{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:7px;padding:18px 22px;margin-bottom:16px;background:#effdfa;border:1px solid #ccfbf1;color:#172235}
+    .equation .label{width:100%;color:#0f766e;font-weight:700;letter-spacing:.02em;margin:0}.equation strong{color:#172235;font-size:20px}.equation .arrow{color:#0d9488}
+    .layout{grid-template-columns:minmax(300px,350px) minmax(0,1fr);gap:16px;align-items:stretch}
+    .panel{color:#172235;background:#fff;border:1px solid #e2e8f0;border-radius:20px;box-shadow:0 1px 3px rgba(15,23,42,.10)}
+    .controls{padding:20px;align-self:start;overflow:visible}.section-heading{color:#172235;font-size:17px;margin-bottom:16px}.section-heading small{color:#64748b}
+    .control{margin-bottom:17px}.control-head{color:#334155;font-size:14px}output,.value{color:#0f766e}input[type=range]{accent-color:#0d9488}
+    select{color:#172235;background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px}
+    .fixed-note{color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:13px;padding:10px 12px}.fixed-note strong{color:#0f766e}
+    button{color:#172235;background:#fff;border:1px solid #dbe2ea;border-radius:12px;padding:9px 13px}button:hover{filter:none;background:#f8fafc}button:disabled{opacity:.45;cursor:not-allowed}
+    .primary,.stopcock-btn:not(.is-open){background:#0d9488;color:#fff;border:1px solid #0d9488}.stopcock-btn{min-height:44px;margin-top:12px}.stopcock-btn.is-open{background:#f59e0b;color:#422006;border:1px solid #f59e0b}.secondary{background:#fff;color:#172235}
+    .hint{color:#64748b;font-size:12px;line-height:1.55}.speed-row{color:#475569;margin:17px 0 12px}.speed-btn{color:#334155;background:#fff;border:1px solid #e2e8f0}.speed-btn.active{color:#0f766e;background:#ccfbf1;border-color:#99f6e4}
+    .mode-btn{color:#334155;border-color:#e2e8f0}.mode-btn.active{background:#ccfbf1;color:#0f766e}.btn-row{gap:8px}.btn{white-space:normal}
+    .advanced-controls{margin:8px 0 14px;padding:11px 12px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc}.advanced-controls summary{cursor:pointer;color:#334155;font-size:13px;font-weight:700}.advanced-controls[open] summary{margin-bottom:14px}.advanced-controls .control{margin-bottom:14px}
+    .workspace{min-width:0;display:flex;flex-direction:column;gap:16px}.visual-card{box-sizing:border-box;display:flex;flex-direction:column;gap:12px;min-width:0;padding:18px;overflow:hidden}
+    .visual-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.visual-card-title{margin:0;color:#172235;font-size:18px;font-weight:800}
+    .visual-card-head .visual-sub{margin-top:3px;color:#64748b;font-size:12px;line-height:1.45}.visual-panel{position:relative;flex:1 1 auto;width:100%;min-width:0;min-height:380px;height:clamp(420px,58vh,560px);padding:0;border:0;border-radius:14px;background:radial-gradient(ellipse at center,#10273b,#091523);overflow:hidden;box-shadow:none}
+    #canvas-container{position:relative;width:100%;min-height:380px;touch-action:none;user-select:none}#canvas-container>canvas{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;max-height:100%}#labels-layer{overflow:hidden}
+    .live-state{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid #e2e8f0;border-radius:20px;color:#334155;background:#f8fafc;font-size:12px}
+    .metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0}.metric{min-width:0;padding:16px 18px;overflow:hidden}.metric-label{color:#64748b;font-size:12px;line-height:1.4}
+    .metric-value{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;margin:7px 0 0;color:#172235;font-size:25px;line-height:1.2}.metric-value>span{overflow-wrap:anywhere}.metric-unit{color:#172235;font-size:15px}
+    .metric-foot{color:#64748b;font-size:12px;line-height:1.45;margin-top:7px}.metric-foot strong{color:#172235}
+    .bottom-grid{grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:16px}.chart-panel,.result-panel{padding:18px}.chart-panel .section-heading,.result-panel .section-heading{margin-bottom:10px}
+    .chart-foot{color:#64748b;font-size:12px;line-height:1.55}.result-row{border-color:#e2e8f0;color:#475569}.result-row>span{color:#64748b}.result-row strong{color:#172235}
+    .formula-box{color:#334155;background:#f8fafc;border-color:#e2e8f0}.formula-box strong{color:#172235}.progress{background:#e2e8f0}
+    .note-box{color:#64748b;background:#f1f5f9;border-color:#e2e8f0}.note-box strong{color:#334155}.footer{color:#64748b}
+    .data-panel,.csv-panel{padding:20px;margin-top:0}.data-panel .section-heading,.csv-panel .section-heading{margin:0 0 5px}
+    .csv-condition-strip{color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:13px;line-height:1.7;padding:12px 14px}
+    .csv-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}.small-action{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 13px;color:#172235;background:#fff;border:1px solid #dbe2ea;border-radius:12px;font-size:13px}
+    .small-action:hover{background:#f8fafc}.csv-upload{cursor:pointer}.csv-upload input{position:absolute}.csv-status{color:#64748b;font-size:12px}.csv-format-note{margin-top:8px}
+    .csv-summary{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.csv-summary>div{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px}.csv-summary span{color:#64748b;font-size:11px}.csv-summary strong{color:#172235;font-size:17px}
+    .csv-table-wrap{border-color:#e2e8f0;border-radius:12px}.csv-table{color:#172235;border-spacing:10px 0}.csv-table th{color:#475569;background:#f1f5f9}.csv-table td{color:#334155;border-color:#e2e8f0}.csv-table .csv-empty{color:#64748b}
+    .simulation-records{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;max-height:330px;overflow:auto;margin-top:14px;padding:2px}
+    .simulation-record{min-width:0;padding:13px 15px;color:#172235;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.07)}
+    .record-title{margin:0 0 8px;padding-bottom:8px;color:#64748b;border-bottom:1px solid #f1f5f9;font-size:11px;font-weight:700;letter-spacing:.04em}
+    .simulation-record>div{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:6px 0;color:#64748b;font-size:13px}.simulation-record>div+div{border-top:1px solid #f1f5f9}
+    .simulation-record strong{color:#172235;text-align:right;font-variant-numeric:tabular-nums}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    @media(max-width:1150px){.layout{grid-template-columns:minmax(260px,310px) minmax(0,1fr)}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.csv-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:760px){.app{padding:12px}.layout{grid-template-columns:1fr}.controls{order:0}.visual-card{min-height:0;height:auto!important}.visual-panel,#canvas-container{height:400px;min-height:400px;flex:none}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.bottom-grid{grid-template-columns:1fr}.visual-card-title{font-size:16px}.visual-card-head .visual-sub{font-size:11px}.csv-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.simulation-records{grid-template-columns:1fr}.csv-status{width:100%;text-align:left}}
+
+    /* Canvas geometry guard for the isolated Next.js embed. */
+    #visual-card .visual-panel, #canvas-container {
+      min-height: 380px;
+      height: clamp(420px, 58vh, 560px);
+    }
+    #canvas-container > canvas {
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+    }
+    @media (max-width: 760px) {
+      #visual-card .visual-panel, #canvas-container {
+        height: 400px;
+        min-height: 400px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">⚗</div>
+        <div>
+          <h1>Phòng thí nghiệm hóa học 3D</h1>
+          <div class="subtitle">Khảo sát phản ứng · Canxi cacbonat và axit clohiđric</div>
+        </div>
+      </div>
+      <div class="top-chip">MÔ PHỎNG TƯƠNG TÁC · HÓA HỌC 10</div>
+    </header>
+
+    <section class="equation" aria-label="Phương trình hóa học">
+      <span class="label">PHƯƠNG TRÌNH PHẢN ỨNG</span>
+      <strong>CaCO₃</strong><span class="arrow">+</span><strong>2HCl</strong>
+      <span class="arrow">→</span><strong>CaCl₂</strong><span class="arrow">+</span><strong>CO₂ ↑</strong><span class="arrow">+</span><strong>H₂O</strong>
+    </section>
+
+    <div class="layout">
+      <aside class="panel controls">
+        <h2 class="section-heading">Điều kiện mô phỏng <small>Đầu vào</small></h2>
+        <div class="control"><div class="control-head"><label for="slider-hcl">Nồng độ HCl</label><output id="val-hcl">1,0 M</output></div><input id="slider-hcl" type="range" min="0.2" max="2.0" step="0.1" value="1.0" /><div class="range-scale"><span>0,20 M</span><span>2,00 M</span></div></div>
+        <div class="control"><div class="control-head"><label for="slider-temperature">Nhiệt độ</label><output id="val-temperature">25 °C</output></div><input id="slider-temperature" type="range" min="10" max="50" step="1" value="25" /><div class="range-scale"><span>10 °C</span><span>50 °C</span></div></div>
+        <div class="control"><div class="control-head"><label for="select-particle-size">Kích thước hạt</label></div><select id="select-particle-size"><option value="0.2">Bột mịn · 0,2 mm</option><option value="1">Hạt nhỏ · 1 mm</option><option value="2" selected>Mảnh vừa · 2 mm</option><option value="5">Mảnh lớn · 5 mm</option></select></div>
+        <div class="control"><div class="control-head"><label for="slider-caco3">Khối lượng CaCO₃</label><output id="val-caco3">0,25 g</output></div><input id="slider-caco3" type="range" min="0.10" max="0.40" step="0.05" value="0.25" /><div class="range-scale"><span>0,10 g</span><span>0,40 g</span></div></div>
+        <div class="fixed-note"><span>Thể tích dung dịch HCl</span><strong id="val-hcl-volume">25 mL</strong></div>
+        <details class="advanced-controls">
+          <summary>Điều kiện môi trường và thông số nâng cao</summary>
+          <div class="control"><div class="control-head"><label for="slider-hcl-volume">Thể tích dung dịch HCl</label><output id="val-hcl-volume-detail">25 mL</output></div><input id="slider-hcl-volume" type="range" min="10" max="50" step="1" value="25" /><div class="range-scale"><span>10 mL</span><span>50 mL</span></div></div>
+          <div class="control"><div class="control-head"><label for="select-pressure">Áp suất môi trường</label><output id="val-pressure">1,00 bar</output></div><select id="select-pressure"><option value="0.8">0,80 bar</option><option value="0.9">0,90 bar</option><option value="1" selected>1,00 bar</option><option value="1.1">1,10 bar</option><option value="1.2">1,20 bar</option></select></div>
+          <div class="control"><div class="control-head"><label for="slider-speed">Tốc độ mô phỏng</label><output id="val-speed">1,0×</output></div><input id="slider-speed" type="range" min="0.5" max="3.0" step="0.5" value="1.0" /><div class="range-scale"><span>0,5×</span><span>3,0×</span></div></div>
+          <div class="fixed-note"><span>Điều kiện quy đổi khí</span><strong id="environment-summary">25 °C · 1,00 bar</strong></div>
+          <p class="hint">Thể tích CO₂ được quy đổi theo phương trình khí lý tưởng PV = nRT.</p>
+        </details>
+        <button class="btn primary stopcock-btn" id="btn-stopcock"><span id="stopcock-btn-label">Bắt đầu phản ứng</span></button>
+        <div class="btn-row"><button class="btn secondary" id="btn-reset">↺ Làm mới</button><button class="btn secondary" id="btn-toggle-labels">Nhãn 3D</button></div>
+        <div class="speed-row"><span>Chế độ hiển thị</span><div class="speed-buttons"><button class="mode-btn active" id="btn-mode-apparatus">Bộ thí nghiệm</button><button class="mode-btn" id="btn-mode-molecule">Phân tử</button></div></div>
+        <p class="hint">Mở khóa phễu để bắt đầu nhỏ HCl. Có thể xoay mô hình, phóng to và chọn góc nhìn của từng bộ phận.</p>
+      </aside>
+
+      <section class="workspace">
+        <div class="panel visual-card" id="visual-card">
+          <div class="visual-card-head"><div><h2 class="visual-card-title">Bình phản ứng và bộ dụng cụ thu khí CO₂</h2><p class="visual-sub">Mô hình 3D tương tác · Giữ nguyên bình cầu, phễu nhỏ giọt và hệ thống thu khí</p></div><div class="live-state"><span class="dot" id="status-dot"></span><span id="status-text">Sẵn sàng</span></div></div>
+          <div class="visual-panel" id="canvas-container">
+            <div id="labels-layer"></div>
+            <div id="camera-bar"><button data-cam="overview" class="cam-btn active">Toàn cảnh</button><button data-cam="flask" class="cam-btn">Bình phản ứng</button><button data-cam="funnel" class="cam-btn">Phễu &amp; khóa HCl</button><button data-cam="cylinder" class="cam-btn">Ống đong thu khí</button></div>
+            <div class="scene-hint">Kéo để xoay · Cuộn để phóng to · Giữ chuột phải để dịch chuyển</div>
+            <div id="molecule-legend" class="molecule-legend hidden"><strong>CẤU TRÚC PHÂN TỬ CaCO₃ + 2HCl</strong><div class="legend-grid"><span class="legend-item">🟢 Ca²⁺ · Canxi</span><span class="legend-item">⚫ C · Cacbon</span><span class="legend-item">🔴 O · Oxi</span><span class="legend-item">⚪ H⁺ · Hiđro</span><span class="legend-item">🟩 Cl⁻ · Clo</span><span class="legend-item">🔹 Liên kết hóa học</span></div></div>
+            <div class="scene-caption"><span>Chế độ xem 3D tương tác</span><span id="scene-temp-pressure">25 °C · 25 mL HCl · 1 bar</span></div>
+          </div>
+        </div>
+
+        <div class="metrics">
+          <div class="panel metric"><div class="metric-label">CO₂ sinh ra</div><div class="metric-value"><span id="readout-vol-ml">0,0</span><span class="metric-unit">mL</span></div><div class="metric-foot">Lý thuyết tối đa: <strong id="readout-max-co2-card">—</strong></div></div>
+          <div class="panel metric"><div class="metric-label">Thời gian</div><div class="metric-value"><span id="readout-time">0,0</span><span class="metric-unit">s</span></div><div class="metric-foot">Từ khi bắt đầu phản ứng</div></div>
+          <div class="panel metric"><div class="metric-label">Tốc độ ban đầu</div><div class="metric-value"><span id="readout-initial-rate">—</span><span class="metric-unit">mL/s</span></div><div class="metric-foot" id="readout-initial-rate-note">Đang chờ dữ liệu giây đầu</div></div>
+          <div class="panel metric"><div class="metric-label">CaCO₃ còn lại</div><div class="metric-value"><span id="readout-ca-remain-card">0,25</span><span class="metric-unit">g</span></div><div class="metric-foot" id="readout-hcl-current">HCl: 1,000 M</div></div>
+        </div>
+        <div class="sr-only" aria-hidden="true"><span id="readout-vol-l">0,0000 L</span><span id="readout-mol-co2">0,0000</span><span id="readout-progress">0</span></div>
+
+        <div class="bottom-grid">
+          <section class="panel chart-panel">
+            <div class="chart-head">
+              <h2 class="section-heading">Vùng B · Đồ thị động học phản ứng</h2>
+              <span class="chart-foot">Thể tích CO₂ theo thời gian</span>
+            </div>
+            <canvas id="co2-chart" aria-label="Đồ thị thể tích CO2 theo thời gian"></canvas>
+            <div class="chart-foot">Đường xanh liền: mô phỏng · Đường vàng đứt: số liệu thực nghiệm. Đồ thị cập nhật khi phản ứng diễn ra.</div>
+          </section>
+
+          <section class="panel result-panel">
+            <h2 class="section-heading">Vùng A · Tính toán lý thuyết</h2>
+            <p class="chart-foot">Dựa trên phương trình hóa học và lượng chất ban đầu.</p>
+            <div class="result-row"><span>Chất giới hạn</span><strong id="limiting-note">Đang tính...</strong></div>
+            <div class="result-row"><span>Số mol CO₂ tạo thành</span><strong id="readout-mol-co2-display">0,0000 mol</strong></div>
+            <div class="result-row"><span>Thể tích CO₂ hiện tại</span><strong id="readout-vol-l-display">0,0000 L</strong></div>
+            <div class="result-row"><span>CaCO₃ ban đầu</span><strong id="readout-ca-start">—</strong></div>
+            <div class="result-row"><span>CaCO₃ còn lại</span><strong id="readout-ca-remain">—</strong></div>
+            <div class="result-row"><span>HCl ban đầu</span><strong id="readout-hcl-start">—</strong></div>
+            <div class="result-row"><span>HCl còn lại trong phần đã thêm</span><strong id="readout-hcl-remain">—</strong></div>
+            <div class="result-row"><span>Tốc độ sinh CO₂ hiện tại</span><strong id="readout-rate">—</strong></div>
+            <div class="result-row"><span>CO₂ tối đa lý thuyết</span><strong id="readout-max-co2">—</strong></div>
+            <div class="progress-wrap">
+              <div class="progress-top"><span>Tiến độ phản ứng</span><strong id="readout-progress-label">0%</strong></div>
+              <div class="progress"><div id="progress-bar"></div></div>
+            </div>
+            <div class="formula-box">
+              <strong>CaCO₃ + 2HCl → CaCl₂ + CO₂↑ + H₂O</strong>
+              <small>V = nRT/P · T và P theo điều kiện môi trường đã chọn</small>
+            </div>
+          </section>
+        </div>
+
+
+        <section class="panel data-panel">
+          <div class="chart-head"><div><h2 class="section-heading">1. Dữ liệu mô phỏng · CO₂</h2><p class="chart-foot" id="sim-data-summary">Dữ liệu đến thời điểm hiện tại, chưa phải toàn bộ phản ứng. · 1 điểm.</p></div></div>
+          <div class="csv-condition-strip" id="csv-condition-summary">Điều kiện của lần mô phỏng này · HCl: 1,00 M · Nhiệt độ: 25 °C · Khối lượng CaCO₃: 0,25 g · Kích thước hạt: 2,00 mm · Thể tích dung dịch HCl: 25 mL</div>
+          <div class="csv-actions"><button class="small-action" id="csv-export-sim">Xuất CSV Excel (Việt Nam)</button><button class="small-action" id="csv-export-sim-standard">Xuất CSV chuẩn (dấu phẩy)</button></div>
+          <div class="simulation-records" id="simulation-records"><article class="simulation-record"><p class="record-title">BẢN GHI #1</p><div><span>Thời gian</span><strong>0,000 s</strong></div><div><span>CO₂ mô phỏng</span><strong>0,000 mL</strong></div></article></div>
+          <p class="chart-foot" id="sim-data-note">Dữ liệu được ghi theo thời gian mô phỏng. Tệp CSV chứa toàn bộ các điểm được lưu.</p>
+        </section>
+        <section class="panel csv-panel">
+          <div class="chart-head"><div><h2 class="section-heading">2. Dữ liệu thực nghiệm và đối chiếu · CO₂</h2><p class="chart-foot">Nạp số đo thật theo cặp thời gian (s) và thể tích CO₂ (mL); đồ thị hiển thị hai đường để so sánh.</p></div><span class="csv-status" id="csv-status" role="status">Chưa nạp dữ liệu thực nghiệm</span></div>
+          <div class="csv-actions"><label class="small-action csv-upload">Nạp CSV thực nghiệm<input id="csv-file" type="file" accept=".csv,.txt,text/csv,text/plain" /></label><button class="small-action" id="csv-clear">Xóa CSV</button><button class="small-action" id="csv-export-report" disabled>Xuất báo cáo đối chiếu CSV</button></div>
+          <p class="chart-foot csv-format-note">Định dạng: <strong>time_s;;;co2_ml</strong>. Hỗ trợ CSV dấu chấm phẩy (Excel Việt Nam) hoặc dấu phẩy chuẩn. Tệp được đọc ngay trong trình duyệt; dữ liệu chưa được lưu lên máy chủ.</p>
+          <div class="csv-summary"><div><span>Điểm so sánh hợp lệ</span><strong id="csv-count">—</strong></div><div><span>MAE (mL)</span><strong id="csv-mae">—</strong></div><div><span>MAPE (%)</span><strong id="csv-mape">—</strong></div><div><span>Sai số lớn nhất (mL)</span><strong id="csv-max-error">—</strong></div></div>
+          <div class="csv-table-wrap" tabindex="0" aria-label="Bảng đối chiếu số liệu thực nghiệm và mô phỏng"><table class="csv-table"><thead><tr><th>Thời gian (s)</th><th>CO₂ thực nghiệm (mL)</th><th>CO₂ mô phỏng (mL)</th><th>Sai số tuyệt đối (mL)</th><th>Sai số tương đối (%)</th></tr></thead><tbody id="csv-table-body"><tr><td colspan="5" class="csv-empty">Chưa có dữ liệu thực nghiệm. Nạp một tệp CSV để bắt đầu đối chiếu.</td></tr></tbody></table></div>
+          <p class="chart-foot" id="csv-table-note">Các mốc thực nghiệm chỉ được so sánh khi nằm trong khoảng thời gian đã mô phỏng. Không ngoại suy dữ liệu còn thiếu.</p>
+        </section>
+        <div class="note-box">
+          <strong>Ghi chú mô phỏng.</strong> Mô hình dùng bộ dụng cụ phản ứng và thu khí CO₂ bằng phương pháp dời nước. Thể tích khí được quy đổi theo nhiệt độ và áp suất đang chọn; động học là mô hình giáo dục, chưa thay thế số đo thực nghiệm.
+        </div>
+      </section>
+    </div>
+    <footer class="footer">Mô hình học tập · CaCO₃ + 2HCl → CaCl₂ + CO₂ ↑ + H₂O</footer>
+  </main>
+
+  <script>
+    // Keep optional icon CDN failures isolated from the 3D simulation.
+    const lifecycleAbortController = new AbortController();
+    const lifecycleSignal = lifecycleAbortController.signal;
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      try { window.lucide.createIcons(); } catch (error) { console.warn('Lucide icons unavailable; continuing without icons.', error); }
+    }
+
+    // =========================================================
+    // 1. CHEMISTRY & SIMULATION STATE
+    // =========================================================
+    const MOLAR_MASS_CACO3 = 100.09; // g/mol
+    const GAS_CONSTANT_L_BAR = 0.08314462618; // L·bar·mol⁻¹·K⁻¹
+    const ACTIVATION_ENERGY_J = 35000;
+    const GAS_CONSTANT_J = 8.314462618;
+    const REACTION_RATE_K = 0.005;
+
+    const state = {
+      mode: 'apparatus', // 'apparatus' | 'molecule'
+      showLabels: true,
+      stopcockOpen: false,
+      caco3MassG: 0.25,
+      hclMolarity: 1.0,
+      hclVolumeMl: 25,
+      particleDiameterMm: 2,
+      temperatureC: 25,
+      pressureBar: 1.0,
+      speed: 1.0,
+      currentRateMolS: 0,
+      initialRateMLPerS: null,
+
+      // Dynamic reaction state
+      hclAddedRatio: 0,     // 0..1 of the configured HCl volume added
+      reactedCaco3Mol: 0,   // mol reacted so far
+      co2VolML: 0,          // mL collected in cylinder
+      reactionDone: false,
+
+      // Computed targets
+      maxCo2ML: 0,
+      limitingAgent: 'CaCO₃'
+    };
+
+    function gasMolarVolumeL() {
+      return GAS_CONSTANT_L_BAR * (state.temperatureC + 273.15) / state.pressureBar;
+    }
+
+    function temperatureRateFactor() {
+      const kelvin = state.temperatureC + 273.15;
+      return Math.exp((ACTIVATION_ENERGY_J / GAS_CONSTANT_J) * (1 / 298.15 - 1 / kelvin));
+    }
+
+    function updateEnvironmentSummary() {
+      const summary = state.temperatureC + ' °C · ' + state.pressureBar.toFixed(2).replace('.', ',') + ' bar';
+      const summaryEl = document.getElementById('environment-summary');
+      const sceneEl = document.getElementById('scene-temp-pressure');
+      const conditionEl = document.getElementById('csv-condition-summary');
+      if (summaryEl) summaryEl.textContent = summary;
+      if (sceneEl) sceneEl.textContent = state.temperatureC + ' °C · ' + state.hclVolumeMl + ' mL HCl · ' + state.pressureBar.toFixed(2).replace('.', ',') + ' bar';
+      if (conditionEl) {
+        conditionEl.textContent = 'Điều kiện của lần mô phỏng này · HCl: ' +
+          state.hclMolarity.toFixed(2).replace('.', ',') + ' M · Nhiệt độ: ' +
+          state.temperatureC.toFixed(1).replace('.', ',') + ' °C · Khối lượng CaCO₃: ' +
+          state.caco3MassG.toFixed(2).replace('.', ',') + ' g · Kích thước hạt: ' +
+          state.particleDiameterMm.toFixed(2).replace('.', ',') + ' mm · Thể tích dung dịch HCl: ' +
+          state.hclVolumeMl + ' mL · Áp suất: ' + state.pressureBar.toFixed(2).replace('.', ',') + ' bar';
+      }
+      const hclVolumeLabel = document.getElementById('val-hcl-volume');
+      const hclVolumeDetailLabel = document.getElementById('val-hcl-volume-detail');
+      const temperatureLabel = document.getElementById('val-temperature');
+      const pressureLabel = document.getElementById('val-pressure');
+      if (hclVolumeLabel) hclVolumeLabel.textContent = state.hclVolumeMl + ' mL';
+      if (hclVolumeDetailLabel) hclVolumeDetailLabel.textContent = state.hclVolumeMl + ' mL';
+      if (temperatureLabel) temperatureLabel.textContent = state.temperatureC + ' °C';
+      if (pressureLabel) pressureLabel.textContent = state.pressureBar.toFixed(2).replace('.', ',') + ' bar';
+    }
+
+    function computeStoichiometry() {
+      const nCaCO3 = state.caco3MassG / MOLAR_MASS_CACO3;
+      const nHCl = state.hclMolarity * (state.hclVolumeMl / 1000);
+      const nCo2FromCa = nCaCO3;
+      const nCo2FromHCl = nHCl / 2;
+      const maxCo2Mol = Math.min(nCo2FromCa, nCo2FromHCl);
+      state.maxCo2ML = maxCo2Mol * gasMolarVolumeL() * 1000;
+
+      if (Math.abs(nCo2FromCa - nCo2FromHCl) < 1e-5) {
+        state.limitingAgent = 'Phản ứng vừa đủ';
+      } else if (nCo2FromCa < nCo2FromHCl) {
+        state.limitingAgent = 'CaCO₃ hết trước (HCl dư)';
+      } else {
+        state.limitingAgent = 'HCl hết trước (CaCO₃ còn dư)';
+      }
+      document.getElementById('limiting-note').textContent = state.limitingAgent;
+      updateEnvironmentSummary();
+    }
+    computeStoichiometry();
+
+    // =========================================================
+    // 2. THREE.JS SCENE SETUP & CUSTOM ORBIT CONTROLS
+    // =========================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    function getSafeCanvasSize() {
+      const rect = container.getBoundingClientRect();
+      const width = Math.max(240, Math.round(rect.width || container.clientWidth || 800));
+      const height = Math.max(380, Math.round(rect.height || container.clientHeight || 430));
+      return { width, height };
+    }
+
+    const initialSize = getSafeCanvasSize();
+    const camera = new THREE.PerspectiveCamera(
+      42,
+      initialSize.width / initialSize.height,
+      0.1,
+      100
+    );
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(initialSize.width, initialSize.height, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    container.insertBefore(renderer.domElement, container.firstChild);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.75);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    keyLight.position.set(5, 9, 6);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 25;
+    keyLight.shadow.camera.left = -6;
+    keyLight.shadow.camera.right = 6;
+    keyLight.shadow.camera.top = 6;
+    keyLight.shadow.camera.bottom = -6;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.55);
+    fillLight.position.set(-6, 4, -4);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.PointLight(0x38bdf8, 0.5, 18);
+    rimLight.position.set(2, 5, -5);
+    scene.add(rimLight);
+
+    // Custom Orbit Camera Controller
+    const camCtrl = {
+      target: new THREE.Vector3(0.45, 2.05, 0),
+      goalTarget: new THREE.Vector3(0.45, 2.05, 0),
+      spherical: new THREE.Spherical(8.4, 1.22, 0.32),
+      goalSpherical: new THREE.Spherical(8.4, 1.22, 0.32),
+      isDragging: false,
+      isPanning: false,
+      prevX: 0,
+      prevY: 0,
+      pinchDist: 0,
+      activePreset: 'overview',
+      fitRadius: 8.4
+    };
+
+    const CAM_PRESETS = {
+      overview: { target: [0.45, 2.05, 0], radius: 8.4, phi: 1.22, theta: 0.32 },
+      flask:    { target: [-1.1, 1.35, 0], radius: 2.55, phi: 1.30, theta: 0.25 },
+      funnel:   { target: [-1.1, 3.65, 0], radius: 3.0, phi: 1.28, theta: 0.35 },
+      cylinder: { target: [2.25, 0.95, 0], radius: 3.5, phi: 1.18, theta: 0.48 }
+    };
+
+    // Use the proven composition distances for this apparatus.
+    // Do not fit against apparatusGroup's full bounds: it includes the large lab bench,
+    // which makes the calculated radius too large and shrinks the actual equipment
+    // until it appears to disappear.
+    function responsiveCameraRadius(baseRadius) {
+      const rawAspect = Number.isFinite(camera.aspect) && camera.aspect > 0 ? camera.aspect : 1.6;
+      const aspect = Math.max(rawAspect, 0.65);
+      const narrowFrameScale = Math.min(1.9, Math.max(1, 1.65 / aspect));
+      return baseRadius * narrowFrameScale;
+    }
+
+    function fitOverviewCamera() {
+      const radius = responsiveCameraRadius(8.4);
+      camCtrl.fitRadius = radius;
+      camCtrl.goalTarget.set(0.45, 2.05, 0);
+      camCtrl.goalSpherical.set(radius, 1.22, 0.32);
+    }
+
+    function fitMoleculeCamera() {
+      const radius = responsiveCameraRadius(6.2);
+      camCtrl.fitRadius = radius;
+      camCtrl.goalTarget.set(0, 1.5, 0);
+      camCtrl.goalSpherical.set(radius, 1.35, 0.05);
+    }
+
+    function setCameraPreset(name) {
+      const p = CAM_PRESETS[name] || CAM_PRESETS.overview;
+      camCtrl.activePreset = name;
+      if (name === 'overview') {
+        fitOverviewCamera();
+      } else {
+        camCtrl.goalTarget.set(p.target[0], p.target[1], p.target[2]);
+        camCtrl.goalSpherical.set(p.radius, p.phi, p.theta);
+      }
+      document.querySelectorAll('.cam-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.cam === name);
+      });
+    }
+
+    // Pointer Events for Orbit / Pan / Zoom + Raycasting Stopcock
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+      camCtrl.prevX = e.clientX;
+      camCtrl.prevY = e.clientY;
+      if (e.button === 2 || e.shiftKey) {
+        camCtrl.isPanning = true;
+      } else {
+        camCtrl.isDragging = true;
+      }
+    }, { signal: lifecycleSignal });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!camCtrl.isDragging && !camCtrl.isPanning) return;
+      const dx = e.clientX - camCtrl.prevX;
+      const dy = e.clientY - camCtrl.prevY;
+      camCtrl.prevX = e.clientX;
+      camCtrl.prevY = e.clientY;
+
+      if (camCtrl.isDragging) {
+        camCtrl.goalSpherical.theta -= dx * 0.008;
+        camCtrl.goalSpherical.phi = Math.max(0.25, Math.min(Math.PI * 0.48, camCtrl.goalSpherical.phi - dy * 0.008));
+      } else if (camCtrl.isPanning) {
+        const panSpeed = 0.005 * camCtrl.goalSpherical.radius * 0.25;
+        const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+        const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+        camCtrl.goalTarget.addScaledVector(right, -dx * panSpeed);
+        camCtrl.goalTarget.addScaledVector(up, dy * panSpeed);
+      }
+    }, { signal: lifecycleSignal });
+
+    window.addEventListener('pointerup', (e) => {
+      const moved = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      if (moved < 5 && e.button === 0 && state.mode === 'apparatus') {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(stopcockHitTargets, true);
+        if (hits.length > 0) {
+          toggleStopcock();
+        }
+      }
+      camCtrl.isDragging = false;
+      camCtrl.isPanning = false;
+    }, { signal: lifecycleSignal });
+
+    renderer.domElement.addEventListener('contextmenu', e => e.preventDefault(), { signal: lifecycleSignal });
+
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camCtrl.goalSpherical.radius = Math.max(2.5, Math.min(24.0, camCtrl.goalSpherical.radius + e.deltaY * 0.004));
+    }, { passive: false , signal: lifecycleSignal});
+
+    // =========================================================
+    // 3. PROCEDURAL TEXTURES (GRANITE BENCH & GRADUATED CYLINDER)
+    // =========================================================
+    function createGraniteTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#8b8e94';
+      ctx.fillRect(0, 0, 512, 512);
+      const colors = ['#4b5563', '#d1d5db', '#1f2937', '#9ca3af', '#e5e7eb'];
+      for (let i = 0; i < 6500; i++) {
+        ctx.fillStyle = colors[i % colors.length];
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const r = 0.8 + Math.random() * 2.2;
+        ctx.fillRect(x, y, r, r);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 2);
+      return tex;
+    }
+
+    function createCylinderScaleTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 1024;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 512, 1024);
+
+      // Draw graduation lines (inverted cylinder: 0 mL at top closed end, 100 mL near open bottom)
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.font = 'bold 26px Inter, sans-serif';
+      ctx.textAlign = 'left';
+
+      const topY = 90;
+      const botY = 930;
+      for (let ml = 0; ml <= 100; ml += 2) {
+        const t = ml / 100;
+        const y = topY + t * (botY - topY);
+        const isMajor = ml % 10 === 0;
+        const isMid = ml % 5 === 0;
+        ctx.lineWidth = isMajor ? 3.5 : 1.8;
+        const len = isMajor ? 95 : (isMid ? 65 : 40);
+        ctx.beginPath();
+        ctx.moveTo(160, y);
+        ctx.lineTo(160 + len, y);
+        ctx.stroke();
+
+        if (isMajor && ml > 0) {
+          ctx.fillText(String(ml), 265, y + 9);
+        }
+      }
+      ctx.font = 'bold 24px Inter, sans-serif';
+      ctx.fillText('100 mL', 165, 58);
+
+      const tex = new THREE.CanvasTexture(c);
+      return tex;
+    }
+
+    // =========================================================
+    // 4. BUILD APPARATUS 3D GROUP
+    // =========================================================
+    const apparatusGroup = new THREE.Group();
+    scene.add(apparatusGroup);
+
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.28,
+      roughness: 0.08,
+      metalness: 0.05,
+      reflectivity: 0.9,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    const metalMat = new THREE.MeshStandardMaterial({
+      color: 0xb0b7c3,
+      metalness: 0.85,
+      roughness: 0.28
+    });
+
+    const ironMat = new THREE.MeshStandardMaterial({
+      color: 0x1e2229,
+      metalness: 0.4,
+      roughness: 0.75
+    });
+
+    const knobMat = new THREE.MeshStandardMaterial({
+      color: 0xe6d7a8,
+      roughness: 0.5,
+      metalness: 0.1
+    });
+
+    const rubberMat = new THREE.MeshStandardMaterial({
+      color: 0xebe3cd,
+      roughness: 0.85,
+      metalness: 0.02
+    });
+
+    // 4.1 Granite Lab Bench
+    const benchGeo = new THREE.BoxGeometry(10, 0.3, 5.5);
+    const benchMat = new THREE.MeshStandardMaterial({
+      map: createGraniteTexture(),
+      roughness: 0.65,
+      metalness: 0.08
+    });
+    const bench = new THREE.Mesh(benchGeo, benchMat);
+    bench.position.set(0.4, -0.15, 0);
+    bench.receiveShadow = true;
+    apparatusGroup.add(bench);
+
+    // 4.2 Iron Retort Stand (Giá thí nghiệm)
+    const standGroup = new THREE.Group();
+    apparatusGroup.add(standGroup);
+
+    const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 1.0), ironMat);
+    baseMesh.position.set(-1.75, 0.07, 0);
+    baseMesh.castShadow = true;
+    baseMesh.receiveShadow = true;
+    standGroup.add(baseMesh);
+
+    const rodMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 4.7, 16), metalMat);
+    rodMesh.position.set(-2.15, 2.4, 0);
+    rodMesh.castShadow = true;
+    standGroup.add(rodMesh);
+
+    // Helper to build a bosshead + arm
+    function createClampAssembly(yPos, armLength, hasRing) {
+      const g = new THREE.Group();
+      g.position.set(-2.15, yPos, 0);
+
+      const boss = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), metalMat);
+      g.add(boss);
+
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.14, 16), knobMat);
+      knob.rotation.z = Math.PI / 2;
+      knob.position.set(-0.14, 0, 0);
+      g.add(knob);
+
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, armLength, 12), metalMat);
+      arm.rotation.z = Math.PI / 2;
+      arm.position.set(armLength / 2, 0, 0);
+      g.add(arm);
+
+      if (hasRing) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.022, 12, 32), metalMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(armLength, 0, 0);
+        g.add(ring);
+      } else {
+        // Two-prong neck clamp
+        const jaw = new THREE.Mesh(
+          new THREE.TorusGeometry(0.21, 0.028, 10, 24, Math.PI * 1.45),
+          metalMat
+        );
+        jaw.rotation.x = Math.PI / 2;
+        jaw.rotation.z = -Math.PI * 0.22;
+        jaw.position.set(armLength, 0, 0);
+        g.add(jaw);
+      }
+      return g;
+    }
+
+    standGroup.add(createClampAssembly(0.84, 1.05, true));  // Ring cradling bottom of flask
+    standGroup.add(createClampAssembly(1.98, 1.05, false)); // Neck clamp
+
+    // 4.3 Side-Arm Round-Bottom Flask (Bình cầu có nhánh) at x = -1.1
+    const flaskX = -1.1;
+    const flaskGroup = new THREE.Group();
+    flaskGroup.position.set(flaskX, 0, 0);
+    apparatusGroup.add(flaskGroup);
+
+    // Spherical body (center at y=1.35, radius=0.52)
+    const flaskSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.52, 32, 24, 0, Math.PI * 2, 0.38, Math.PI - 0.38),
+      glassMat
+    );
+    flaskSphere.position.y = 1.35;
+    flaskGroup.add(flaskSphere);
+
+    // Cylindrical neck
+    const flaskNeck = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.19, 0.19, 0.72, 24, 1, true),
+      glassMat
+    );
+    flaskNeck.position.y = 2.18;
+    flaskGroup.add(flaskNeck);
+
+    // Side arm nozzle pointing +X
+    const sideArm = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.042, 0.042, 0.32, 16, 1, true),
+      glassMat
+    );
+    sideArm.rotation.z = Math.PI / 2;
+    sideArm.position.set(0.32, 2.18, 0);
+    flaskGroup.add(sideArm);
+
+    // Rubber Stopper (Nút cao su)
+    const stopper = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.21, 0.17, 0.26, 24),
+      rubberMat
+    );
+    stopper.position.y = 2.55;
+    flaskGroup.add(stopper);
+
+    // CaCO3 solid bed + chunky marble chips hugging the bottom inner curve of the flask
+    const caco3Group = new THREE.Group();
+    caco3Group.position.y = 1.35; // centered on flaskSphere center (y=1.35, R=0.52)
+    flaskGroup.add(caco3Group);
+
+    const caco3Mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x64748b,
+      emissiveIntensity: 0.25,
+      roughness: 0.72
+    });
+    const caco3ChunkMat = new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9,
+      emissive: 0x475569,
+      emissiveIntensity: 0.20,
+      roughness: 0.60,
+      flatShading: true
+    });
+
+    // Irregular limestone texture: angular fracture faces rather than smooth marble-like pieces.
+    function createLimestoneChunk(size, seed = 0) {
+      const geometry = new THREE.IcosahedronGeometry(size, 1);
+      const positions = geometry.attributes.position;
+      for (let v = 0; v < positions.count; v++) {
+        const x = positions.getX(v);
+        const y = positions.getY(v);
+        const z = positions.getZ(v);
+        const wobble = 0.78 + 0.22 * (0.5 + 0.5 * Math.sin((v + 1) * 8.71 + seed * 2.17));
+        positions.setXYZ(
+          v,
+          x * wobble * (1.05 + 0.08 * Math.sin(seed + 1)),
+          y * wobble * (0.78 + 0.10 * Math.cos(seed + 2)),
+          z * wobble * (0.92 + 0.09 * Math.sin(seed + 3))
+        );
+      }
+      geometry.computeVertexNormals();
+      const mesh = new THREE.Mesh(
+        geometry,
+        seed % 4 === 0 ? caco3Mat : caco3ChunkMat
+      );
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    // Rough broken-limestone bed following the curved bottom of the flask.
+    const innerR = 0.485;
+    for (let i = 0; i < 13; i++) {
+      const ang = i * 2.39996;
+      const rad = Math.sqrt((i + 0.25) / 13) * 0.30;
+      const chunk = createLimestoneChunk(0.105 + (i % 3) * 0.018, i + 20);
+      chunk.scale.set(1.25, 0.72, 1.05);
+      chunk.position.set(
+        Math.cos(ang) * rad,
+        -0.34 + rad * 0.25 + (i % 2) * 0.018,
+        Math.sin(ang) * rad
+      );
+      chunk.rotation.set(i * 0.43, i * 1.17, i * 0.61);
+      caco3Group.add(chunk);
+    }
+
+    // 48 irregular CaCO3 fragments arranged in two shallow layers.
+    const topY = -Math.cos(Math.PI * 0.36) * innerR;
+    for (let i = 0; i < 48; i++) {
+      const layer = i < 28 ? 0 : 1;
+      const ang = (i * 2.39996) % (Math.PI * 2);
+      const maxR = layer === 0 ? 0.41 : 0.30;
+      const rad = Math.sqrt((i % 28) / 28) * maxR;
+      const sz = 0.048 + (i % 4) * 0.015;
+      const chip = createLimestoneChunk(sz, i);
+      chip.scale.set(1.15, 0.78, 1.0);
+      chip.position.set(
+        Math.cos(ang) * rad,
+        topY + (layer === 0 ? 0.015 : 0.055) + (i % 3) * 0.01,
+        Math.sin(ang) * rad
+      );
+      chip.rotation.set(i * 0.8, i * 1.3, i * 0.5);
+      caco3Group.add(chip);
+    }
+
+    // White foam/splash flecks clinging to the inner glass wall above CaCO3 (like reference image)
+    const splashGroup = new THREE.Group();
+    splashGroup.position.y = 1.35;
+    flaskGroup.add(splashGroup);
+    const splashMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.75
+    });
+    for (let i = 0; i < 24; i++) {
+      const ang = (i * 1.9) % (Math.PI * 2);
+      const elev = -0.15 + (i % 5) * 0.085; // middle band of flask
+      const rAtElev = Math.sqrt(Math.max(0.05, 0.49 * 0.49 - elev * elev));
+      const fleck = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.014 + (i % 3) * 0.008, 0),
+        splashMat
+      );
+      fleck.scale.set(1.3, 0.7, 0.5);
+      fleck.position.set(Math.cos(ang) * rAtElev, elev, Math.sin(ang) * rAtElev);
+      fleck.lookAt(0, elev, 0);
+      splashGroup.add(fleck);
+    }
+    splashGroup.visible = false;
+
+    // Liquid HCl/CaCl2 inside flask (starts tiny, rises as HCl drips)
+    const flaskLiquidMat = new THREE.MeshPhysicalMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.30,
+      roughness: 0.12,
+      depthWrite: false
+    });
+    const flaskLiquid = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.33, 0.28, 28),
+      flaskLiquidMat
+    );
+    flaskLiquid.position.y = 0.98;
+    flaskLiquid.scale.set(1, 0.01, 1);
+    flaskLiquid.visible = false;
+    flaskGroup.add(flaskLiquid);
+
+    // Effervescent white CO2 foam layer on liquid surface
+    const foamMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      emissive: 0x94a3b8,
+      emissiveIntensity: 0.25,
+      transparent: true,
+      opacity: 0.78,
+      roughness: 0.95
+    });
+    const foamLayer = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.43, 0.43, 0.045, 28),
+      foamMat
+    );
+    foamLayer.visible = false;
+    flaskGroup.add(foamLayer);
+
+    // 4.4 Separatory / Dropping Funnel (Phễu nhỏ giọt)
+    const funnelGroup = new THREE.Group();
+    funnelGroup.position.set(flaskX, 2.55, 0);
+    apparatusGroup.add(funnelGroup);
+    // Stem going through stopper into flask
+    const funnelStem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.036, 0.032, 1.05, 16, 1, true),
+      glassMat
+    );
+    funnelStem.position.y = 0.18;
+    funnelGroup.add(funnelStem);
+
+    // Pear/Bulb reservoir (using LatheGeometry)
+    const bulbPoints = [
+      new THREE.Vector2(0.036, 0.72),
+      new THREE.Vector2(0.18, 0.88),
+      new THREE.Vector2(0.34, 1.12),
+      new THREE.Vector2(0.35, 1.32),
+      new THREE.Vector2(0.22, 1.56),
+      new THREE.Vector2(0.10, 1.68),
+      new THREE.Vector2(0.10, 1.82)
+    ];
+    const funnelBulb = new THREE.Mesh(new THREE.LatheGeometry(bulbPoints, 32), glassMat);
+    funnelGroup.add(funnelBulb);
+
+    // Top glass stopper
+    const topStopper = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.085, 0.16, 20),
+      glassMat
+    );
+    topStopper.position.y = 1.86;
+    funnelGroup.add(topStopper);
+
+    // Liquid HCl inside funnel
+    const hclLiquidMat = new THREE.MeshPhysicalMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.48,
+      roughness: 0.1
+    });
+    const funnelLiquid = new THREE.Mesh(
+      new THREE.SphereGeometry(0.31, 24, 20),
+      hclLiquidMat
+    );
+    funnelLiquid.scale.set(1, 1.1, 1);
+    funnelLiquid.position.y = 1.18;
+    funnelGroup.add(funnelLiquid);
+
+    // Stopcock (Khóa phễu) - clickable!
+    const stopcockHitTargets = [];
+    const stopcockPivot = new THREE.Group();
+    stopcockPivot.position.set(0, 0.68, 0);
+    funnelGroup.add(stopcockPivot);
+
+    const stopcockHousing = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.065, 0.065, 0.18, 16),
+      glassMat
+    );
+    stopcockHousing.rotation.x = Math.PI / 2;
+    funnelGroup.add(stopcockHousing);
+
+    const stopcockHandle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.26, 0.055, 0.055),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35, metalness: 0.2 })
+    );
+    stopcockHandle.position.z = 0.09;
+    stopcockPivot.add(stopcockHandle);
+    stopcockHitTargets.push(stopcockHandle, stopcockHousing);
+
+    // Falling HCl droplet
+    const droplet = new THREE.Mesh(
+      new THREE.SphereGeometry(0.025, 12, 12),
+      new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 })
+    );
+    droplet.position.set(flaskX, 2.25, 0);
+    droplet.visible = false;
+    apparatusGroup.add(droplet);
+
+    // 4.5 Yellow Rubber Delivery Tube (Ống dẫn khí màu vàng)
+    const tubeCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(flaskX + 0.46, 2.18, 0),
+      new THREE.Vector3(flaskX + 1.05, 2.25, 0.04),
+      new THREE.Vector3(0.75, 2.10, 0.08),
+      new THREE.Vector3(1.55, 1.35, 0.06),
+      new THREE.Vector3(1.88, 0.48, 0.02),
+      new THREE.Vector3(2.12, 0.32, 0.0),
+      new THREE.Vector3(2.20, 0.44, 0.0)
+    ]);
+    const yellowTubeGeo = new THREE.TubeGeometry(tubeCurve, 64, 0.036, 12, false);
+    const yellowTubeMat = new THREE.MeshStandardMaterial({
+      color: 0xeab308,
+      roughness: 0.45,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.80
+    });
+    const yellowTube = new THREE.Mesh(yellowTubeGeo, yellowTubeMat);
+    yellowTube.castShadow = true;
+    apparatusGroup.add(yellowTube);
+
+    // 4.6 Glass Water Trough (Chậu thủy tinh đựng nước) at x = 2.25
+    const troughX = 2.25;
+    const troughGroup = new THREE.Group();
+    troughGroup.position.set(troughX, 0, 0);
+    apparatusGroup.add(troughGroup);
+
+    const troughGlass = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 0.95, 0.92, 40, 1, true),
+      glassMat
+    );
+    troughGlass.position.y = 0.46;
+    troughGroup.add(troughGlass);
+
+    const troughBottom = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 0.95, 0.03, 40),
+      glassMat
+    );
+    troughBottom.position.y = 0.015;
+    troughGroup.add(troughBottom);
+
+    const waterMat = new THREE.MeshPhysicalMaterial({
+      color: 0x93c5fd,
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.08,
+      depthWrite: false
+    });
+    const troughWater = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.92, 0.92, 0.62, 40),
+      waterMat
+    );
+    troughWater.position.y = 0.32;
+    troughGroup.add(troughWater);
+
+    // 4.7 Inverted 100 mL Graduated Cylinder (Ống đong úp ngược)
+    const cylPivot = new THREE.Group();
+    cylPivot.position.set(troughX + 0.05, 0.34, 0);
+    cylPivot.rotation.z = -0.22; // Slightly tilted just like in the lab photos!
+    apparatusGroup.add(cylPivot);
+
+    const cylRadius = 0.155;
+    const cylHeight = 1.65;
+
+    // Cylinder glass wall
+    const cylGlass = new THREE.Mesh(
+      new THREE.CylinderGeometry(cylRadius, cylRadius, cylHeight, 28, 1, true),
+      glassMat
+    );
+    cylGlass.position.y = cylHeight / 2;
+    cylPivot.add(cylGlass);
+
+    // Graduation markings overlay cylinder
+    const scaleMat = new THREE.MeshBasicMaterial({
+      map: createCylinderScaleTexture(),
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const cylScale = new THREE.Mesh(
+      new THREE.CylinderGeometry(cylRadius + 0.003, cylRadius + 0.003, cylHeight, 28, 1, true),
+      scaleMat
+    );
+    cylScale.position.y = cylHeight / 2;
+    cylScale.rotation.y = -Math.PI * 0.45;
+    cylPivot.add(cylScale);
+
+    // Blue hexagonal/round base at the TOP (since cylinder is inverted!)
+    const blueBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.24, 0.06, 6),
+      new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4 })
+    );
+    blueBase.position.y = cylHeight + 0.03;
+    cylPivot.add(blueBase);
+
+    // Water column inside inverted cylinder (initially full up to top, drops as CO2 enters)
+    const cylWaterMat = new THREE.MeshPhysicalMaterial({
+      color: 0x60a5fa,
+      transparent: true,
+      opacity: 0.48,
+      roughness: 0.1
+    });
+    const cylWater = new THREE.Mesh(
+      new THREE.CylinderGeometry(cylRadius - 0.012, cylRadius - 0.012, cylHeight - 0.08, 24),
+      cylWaterMat
+    );
+    cylWater.position.y = (cylHeight - 0.08) / 2;
+    cylPivot.add(cylWater);
+
+    // Gas pocket highlight at top of cylinder + meniscus ring
+    const cylGasMat = new THREE.MeshBasicMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.26,
+      depthWrite: false
+    });
+    const cylGas = new THREE.Mesh(
+      new THREE.CylinderGeometry(cylRadius - 0.01, cylRadius - 0.01, 0.01, 24),
+      cylGasMat
+    );
+    cylGas.visible = false;
+    cylPivot.add(cylGas);
+
+    const cylMeniscus = new THREE.Mesh(
+      new THREE.TorusGeometry(cylRadius - 0.012, 0.009, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85 })
+    );
+    cylMeniscus.rotation.x = Math.PI / 2;
+    cylMeniscus.position.y = cylHeight - 0.08;
+    cylPivot.add(cylMeniscus);
+
+    // 4.8 Beaker (Cốc thủy tinh) nearby on the bench
+    const beaker = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.30, 0.72, 24, 1, true),
+      glassMat
+    );
+    beaker.position.set(0.25, 0.36, -0.95);
+    apparatusGroup.add(beaker);
+
+    // 4.9 Enhanced CO2 Bubble Particle Pools (Flask + Delivery Tube + Cylinder)
+    const flaskBubbles = [];
+    const tubeBubbles = [];
+    const cylBubbles = [];
+    const bubbleGeo = new THREE.SphereGeometry(0.028, 10, 10);
+    const bubbleMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.90 });
+    const tubeBubbleMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.95 });
+
+    for (let i = 0; i < 90; i++) {
+      const b = new THREE.Mesh(bubbleGeo, bubbleMat);
+      const sc = 0.65 + Math.random() * 1.15;
+      b.scale.set(sc, sc, sc);
+      b.visible = false;
+      apparatusGroup.add(b);
+      flaskBubbles.push({
+        mesh: b,
+        t: Math.random(),
+        speedMul: 0.85 + Math.random() * 0.7,
+        xOff: (Math.random() - 0.5) * 0.50,
+        zOff: (Math.random() - 0.5) * 0.50
+      });
+    }
+    for (let i = 0; i < 18; i++) {
+      const b = new THREE.Mesh(bubbleGeo, tubeBubbleMat);
+      b.scale.set(1.05, 1.05, 1.05);
+      b.visible = false;
+      apparatusGroup.add(b);
+      tubeBubbles.push({ mesh: b, t: i / 18 });
+    }
+    for (let i = 0; i < 55; i++) {
+      const b = new THREE.Mesh(bubbleGeo, bubbleMat);
+      const sc = 0.75 + Math.random() * 1.1;
+      b.scale.set(sc, sc, sc);
+      b.visible = false;
+      cylPivot.add(b);
+      cylBubbles.push({
+        mesh: b,
+        t: Math.random(),
+        speedMul: 0.8 + Math.random() * 0.65,
+        xOff: (Math.random() - 0.5) * 0.16,
+        zOff: (Math.random() - 0.5) * 0.16
+      });
+    }
+
+    // =========================================================
+    // 5. MOLECULE 3D VIEW GROUP (CaCO3 + 2HCl -> CaCl2 + CO2 + H2O)
+    // =========================================================
+    const moleculeGroup = new THREE.Group();
+    moleculeGroup.visible = false;
+    scene.add(moleculeGroup);
+
+    function createAtom(radius, color) {
+      return new THREE.Mesh(
+        new THREE.SphereGeometry(radius, 24, 20),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.15 })
+      );
+    }
+
+    function createBond(p1, p2) {
+      const dir = new THREE.Vector3().subVectors(p2, p1);
+      const len = dir.length();
+      const cyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.045, len, 10),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.4 })
+      );
+      cyl.position.copy(p1).addScaledVector(dir, 0.5);
+      cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      return cyl;
+    }
+
+    // Build CaCO3 as a small calcite-like ionic crystal cluster.
+    // Carbonate groups stay trigonal-planar; Ca2+ ions occupy the spaces between them.
+    const molCaCO3 = new THREE.Group();
+    molCaCO3.position.set(-2.2, 1.5, 0);
+
+    function addCarbonateUnit(parent, x, y, z, tilt = 0) {
+      const unit = new THREE.Group();
+      unit.position.set(x, y, z);
+      unit.rotation.set(tilt * 0.55, tilt, tilt * 0.3);
+
+      const carbon = createAtom(0.17, 0x475569);
+      unit.add(carbon);
+
+      for (let i = 0; i < 3; i++) {
+        const angle = (i / 3) * Math.PI * 2;
+        const oxygen = createAtom(0.145, 0xef4444);
+        oxygen.position.set(
+          Math.cos(angle) * 0.34,
+          Math.sin(angle) * 0.34,
+          0
+        );
+        unit.add(oxygen);
+        unit.add(createBond(new THREE.Vector3(0, 0, 0), oxygen.position));
+      }
+      parent.add(unit);
+    }
+
+    const calciumSites = [
+      [-0.58, 0.28, 0.20],
+      [0.55, -0.20, 0.12],
+      [0.05, 0.62, -0.42]
+    ];
+    calciumSites.forEach(([x, y, z]) => {
+      const calcium = createAtom(0.235, 0x34d399);
+      calcium.position.set(x, y, z);
+      molCaCO3.add(calcium);
+    });
+
+    addCarbonateUnit(molCaCO3, -0.18, -0.38, -0.18, 0.15);
+    addCarbonateUnit(molCaCO3, 0.48, 0.38, 0.35, 1.05);
+    addCarbonateUnit(molCaCO3, -0.58, -0.48, 0.48, -0.72);
+    moleculeGroup.add(molCaCO3);
+
+    // Build 2 HCl molecules
+    function makeHCl(x, y, z) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      const h = createAtom(0.18, 0xffffff); h.position.set(-0.28, 0, 0);
+      const cl = createAtom(0.32, 0xa3e635); cl.position.set(0.28, 0, 0);
+      g.add(h, cl, createBond(h.position, cl.position));
+      return g;
+    }
+    const molHCl1 = makeHCl(-0.45, 2.25, 0.2);
+    const molHCl2 = makeHCl(-0.45, 0.85, -0.2);
+    moleculeGroup.add(molHCl1, molHCl2);
+
+    // Build Products (CO2, H2O, CaCl2) on the right
+    const molCO2 = new THREE.Group();
+    molCO2.position.set(1.9, 2.45, 0);
+    const c2 = createAtom(0.26, 0x475569);
+    const o4 = createAtom(0.24, 0xef4444); o4.position.set(-0.62, 0, 0);
+    const o5 = createAtom(0.24, 0xef4444); o5.position.set(0.62, 0, 0);
+    molCO2.add(c2, o4, o5, createBond(c2.position, o4.position), createBond(c2.position, o5.position));
+    moleculeGroup.add(molCO2);
+
+    const molH2O = new THREE.Group();
+    molH2O.position.set(1.9, 1.45, 0.3);
+    const o6 = createAtom(0.25, 0xef4444);
+    const h1 = createAtom(0.17, 0xffffff); h1.position.set(-0.36, -0.28, 0);
+    const h2 = createAtom(0.17, 0xffffff); h2.position.set(0.36, -0.28, 0);
+    molH2O.add(o6, h1, h2, createBond(o6.position, h1.position), createBond(o6.position, h2.position));
+    moleculeGroup.add(molH2O);
+
+    const molCaCl2 = new THREE.Group();
+    molCaCl2.position.set(1.9, 0.55, -0.2);
+    const ca2 = createAtom(0.34, 0x34d399);
+    const cl1 = createAtom(0.30, 0xa3e635); cl1.position.set(-0.72, 0, 0);
+    const cl2 = createAtom(0.30, 0xa3e635); cl2.position.set(0.72, 0, 0);
+    molCaCl2.add(ca2, cl1, cl2, createBond(ca2.position, cl1.position), createBond(ca2.position, cl2.position));
+    moleculeGroup.add(molCaCl2);
+
+    // =========================================================
+    // 6. 3D LABELS OVERLAY
+    // =========================================================
+    const labelsLayer = document.getElementById('labels-layer');
+    const LABELS_DATA = [
+      { text: 'Phễu nhỏ giọt (dd HCl)', pos: new THREE.Vector3(flaskX, 3.85, 0) },
+      { text: 'Khóa phễu (Nhấp để mở/đóng)', pos: new THREE.Vector3(flaskX, 3.23, 0.15) },
+      { text: 'Bình cầu có nhánh (CaCO₃)', pos: new THREE.Vector3(flaskX, 1.35, 0.4) },
+      { text: 'Ống dẫn khí cao su', pos: new THREE.Vector3(0.75, 2.25, 0.08) },
+      { text: 'Chậu thủy tinh (Nước)', pos: new THREE.Vector3(troughX - 0.7, 0.65, 0.6) },
+      { text: 'Ống đong 100 mL thu CO₂', pos: new THREE.Vector3(troughX + 0.35, 1.85, 0) }
+    ];
+
+    const labelEls = LABELS_DATA.map((item) => {
+      const div = document.createElement('div');
+      div.className = 'label-3d';
+      div.innerHTML = `<div class="label-badge">${item.text}</div><div class="label-dot"></div>`;
+      labelsLayer.appendChild(div);
+      return { el: div, pos: item.pos };
+    });
+
+    function updateLabels() {
+      const show = state.showLabels && state.mode === 'apparatus';
+      labelsLayer.style.display = show ? 'block' : 'none';
+      if (!show) return;
+
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      labelEls.forEach(({ el, pos }) => {
+        const v = pos.clone().project(camera);
+        if (v.z > 1) {
+          el.style.opacity = '0';
+          return;
+        }
+        el.style.opacity = '1';
+        const projectedX = (v.x * 0.5 + 0.5) * w;
+        const projectedY = (-v.y * 0.5 + 0.5) * h;
+        el.style.left = `${projectedX}px`;
+        el.style.top = `${projectedY}px`;
+        // Keep each 3D label fully inside the visualization frame.
+        const labelWidth = Math.min(el.offsetWidth || 0, Math.max(0, w - 16));
+        const labelHeight = el.offsetHeight || 0;
+        const safeX = Math.max(labelWidth / 2 + 8, Math.min(w - labelWidth / 2 - 8, projectedX));
+        const safeY = Math.max(labelHeight + 8, Math.min(h - 8, projectedY));
+        el.style.left = `${safeX}px`;
+        el.style.top = `${safeY}px`;
+      });
+    }
+
+    // =========================================================
+    // 7. UI CONTROLS & EVENT BINDINGS
+    // =========================================================
+    const btnStopcock = document.getElementById('btn-stopcock');
+    const stopcockBtnLabel = document.getElementById('stopcock-btn-label');
+    const statusDot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+
+    function updateStopcockUI() {
+      if (state.reactionDone) {
+        statusDot.className = 'dot done';
+        statusText.textContent = 'Phản ứng hoàn tất';
+      } else if (state.stopcockOpen && state.hclAddedRatio < 1) {
+        statusDot.className = 'dot running';
+        statusText.textContent = 'Đang nhỏ giọt HCl & thu khí CO₂...';
+      } else if (state.hclAddedRatio > 0 && state.currentRateMolS > 0) {
+        statusDot.className = 'dot running';
+        statusText.textContent = 'HCl đã thêm · phản ứng tiếp tục';
+      } else {
+        statusDot.className = 'dot';
+        statusText.textContent = 'Khóa phễu đang đóng';
+      }
+
+      if (state.stopcockOpen) {
+        btnStopcock.className = 'btn stopcock-btn is-open';
+        stopcockBtnLabel.textContent = 'Đóng khóa phễu HCl';
+      } else {
+        btnStopcock.className = 'btn primary stopcock-btn';
+        stopcockBtnLabel.textContent = 'Bắt đầu phản ứng';
+      }
+    }
+
+    function toggleStopcock() {
+      state.stopcockOpen = !state.stopcockOpen;
+      updateStopcockUI();
+    }
+
+    let reactionElapsed = 0;
+    let lastChartSample = 0;
+    let co2History = [{ time: 0, volume: 0 }];
+
+    function resetSimulation() {
+      state.stopcockOpen = false;
+      state.hclAddedRatio = 0;
+      state.reactedCaco3Mol = 0;
+      state.co2VolML = 0;
+      state.currentRateMolS = 0;
+      state.initialRateMLPerS = null;
+      lastRecordRenderTime = -Infinity;
+      state.reactionDone = false;
+      reactionElapsed = 0;
+      lastChartSample = 0;
+      co2History = [{ time: 0, volume: 0 }];
+      computeStoichiometry();
+      updateStopcockUI();
+      updateReadouts();
+      renderCSVComparison();
+    }
+
+    btnStopcock.addEventListener('click', toggleStopcock, { signal: lifecycleSignal });
+    document.getElementById('btn-reset').addEventListener('click', resetSimulation, { signal: lifecycleSignal });
+
+    document.getElementById('slider-caco3').addEventListener('input', (e) => {
+      state.caco3MassG = parseFloat(e.target.value);
+      document.getElementById('val-caco3').textContent = state.caco3MassG.toFixed(2) + ' g';
+      resetSimulation();
+    }, { signal: lifecycleSignal });
+
+    document.getElementById('slider-hcl').addEventListener('input', (e) => {
+      state.hclMolarity = parseFloat(e.target.value);
+      document.getElementById('val-hcl').textContent = state.hclMolarity.toFixed(1) + ' M';
+      resetSimulation();
+    }, { signal: lifecycleSignal });
+
+    document.getElementById('slider-hcl-volume').addEventListener('input', (e) => {
+      state.hclVolumeMl = parseFloat(e.target.value);
+      resetSimulation();
+    }, { signal: lifecycleSignal });
+
+    document.getElementById('select-particle-size').addEventListener('change', (e) => {
+      state.particleDiameterMm = parseFloat(e.target.value);
+      resetSimulation();
+    }, { signal: lifecycleSignal });
+
+    document.getElementById('slider-temperature').addEventListener('input', (e) => {
+      state.temperatureC = parseFloat(e.target.value);
+      resetSimulation();
+    }, { signal: lifecycleSignal });
+
+    document.getElementById('select-pressure').addEventListener('change', (e) => {
+      state.pressureBar = parseFloat(e.target.value);
+      resetSimulation();
+    }, { signal: lifecycleSignal });
+
+    document.getElementById('slider-speed').addEventListener('input', (e) => {
+      state.speed = parseFloat(e.target.value);
+      document.getElementById('val-speed').textContent = state.speed.toFixed(1) + 'x';
+    }, { signal: lifecycleSignal });
+
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam), { signal: lifecycleSignal });
+    });
+
+    document.getElementById('btn-toggle-labels').addEventListener('click', () => {
+      state.showLabels = !state.showLabels;
+      updateLabels();
+    }, { signal: lifecycleSignal });
+
+    const btnApp = document.getElementById('btn-mode-apparatus');
+    const btnMol = document.getElementById('btn-mode-molecule');
+    const molLegend = document.getElementById('molecule-legend');
+    const camBar = document.getElementById('camera-bar');
+
+    btnApp.addEventListener('click', () => {
+      state.mode = 'apparatus';
+      apparatusGroup.visible = true;
+      moleculeGroup.visible = false;
+      molLegend.classList.add('hidden');
+      camBar.classList.remove('hidden');
+      btnApp.className = 'mode-btn active';
+      btnMol.className = 'mode-btn';
+      setCameraPreset('overview');
+    }, { signal: lifecycleSignal });
+
+    btnMol.addEventListener('click', () => {
+      state.mode = 'molecule';
+      apparatusGroup.visible = false;
+      moleculeGroup.visible = true;
+      molLegend.classList.remove('hidden');
+      camBar.classList.add('hidden');
+      btnMol.className = 'mode-btn active';
+      btnApp.className = 'mode-btn';
+      camCtrl.activePreset = 'molecule';
+      fitMoleculeCamera();
+    }, { signal: lifecycleSignal });
+
+
+    // =========================================================
+    // CSV: imported experimental data vs the recorded simulation
+    // =========================================================
+    let experimentalPoints = [];
+    let csvMessage = '';
+    let csvReadToken = 0;
+
+    function liveSimulationPoints() {
+      const points = co2History.slice();
+      const last = points[points.length - 1];
+      if (!last || last.time !== reactionElapsed) points.push({ time: reactionElapsed, volume: state.co2VolML });
+      return points;
+    }
+    let lastRecordRenderTime = -Infinity;
+    function renderSimulationData(force = false) {
+      if (!force && reactionElapsed - lastRecordRenderTime < 0.18) return;
+      lastRecordRenderTime = reactionElapsed;
+      const points = liveSimulationPoints();
+      const summary = document.getElementById('sim-data-summary');
+      const records = document.getElementById('simulation-records');
+      const note = document.getElementById('sim-data-note');
+      const excelButton = document.getElementById('csv-export-sim');
+      const standardButton = document.getElementById('csv-export-sim-standard');
+      if (summary) summary.textContent = (state.reactionDone ? 'Mô phỏng đã hoàn tất.' : 'Dữ liệu đến thời điểm hiện tại, chưa phải toàn bộ phản ứng.') + ' · ' + points.length + ' điểm.';
+      if (records) records.innerHTML = points.slice(0,200).map((p,i) =>
+        '<article class="simulation-record"><p class="record-title">BẢN GHI #' + (i+1) + '</p>' +
+        '<div><span>Thời gian</span><strong>' + p.time.toFixed(3).replace('.',',') + ' s</strong></div>' +
+        '<div><span>CO₂ mô phỏng</span><strong>' + p.volume.toFixed(3).replace('.',',') + ' mL</strong></div></article>'
+      ).join('');
+      if (note) note.textContent = points.length>200 ? 'Hiển thị 200 bản ghi đầu; CSV chứa toàn bộ ' + points.length + ' điểm.' : 'Dữ liệu ghi theo thời gian mô phỏng. CSV chứa toàn bộ các điểm được lưu.';
+      const canExport = state.hclAddedRatio>0;
+      if (excelButton) excelButton.disabled = !canExport;
+      if (standardButton) standardButton.disabled = !canExport;
+    }
+
+    function recordedVolumeAt(points, targetTime) {
+      if (!points.length || targetTime < points[0].time || targetTime > points[points.length - 1].time) return null;
+      let low = 0;
+      let high = points.length - 1;
+      while (high - low > 1) {
+        const middle = Math.floor((low + high) / 2);
+        if (points[middle].time <= targetTime) low = middle;
+        else high = middle;
+      }
+      const a = points[low];
+      const b = points[high];
+      if (a.time === b.time) return a.volume;
+      const ratio = (targetTime - a.time) / (b.time - a.time);
+      return a.volume + (b.volume - a.volume) * ratio;
+    }
+
+    function getComparisonRows() {
+      const simulated = liveSimulationPoints();
+      return experimentalPoints.map(point => {
+        const simulation = recordedVolumeAt(simulated, point.time);
+        const absolute = simulation === null ? null : Math.abs(simulation - point.volume);
+        const relative = absolute !== null && point.volume > 0 ? absolute / point.volume * 100 : null;
+        return {
+          time: point.time,
+          experimental: point.volume,
+          simulated: simulation,
+          absolute: absolute,
+          relative: relative !== null && Number.isFinite(relative) ? relative : null
+        };
+      });
+    }
+
+    function formatCSVNumber(value) {
+      return String(value).replace('.', ',');
+    }
+
+    function downloadCSVFile(filename, content) {
+      const url = URL.createObjectURL(new Blob(['\uFEFF', content], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function serializeSimulationCSV(excelFormat) {
+      const points = liveSimulationPoints();
+      const separator = excelFormat ? ';;;' : ',';
+      const number = value => excelFormat ? formatCSVNumber(value) : String(value);
+      const lines = ['time_s' + separator + 'co2_ml'];
+      points.forEach(point => lines.push(number(point.time) + separator + number(point.volume)));
+      return lines.join('\r\n') + '\r\n';
+    }
+
+    function exportSimulationCSV(excelFormat) {
+      const suffix = excelFormat ? '_excel_vn' : '_standard';
+      downloadCSVFile('CaCO3_HCl_mo_phong' + suffix + '.csv', serializeSimulationCSV(excelFormat));
+    }
+
+    function exportComparisonCSV() {
+      const rows = getComparisonRows();
+      const separator = ';;;';
+      const headers = ['time_s', 'co2_thuc_nghiem_ml', 'co2_mo_phong_ml', 'sai_so_tuyet_doi_ml', 'sai_so_tuong_doi_pct'];
+      const lines = [headers.join(separator)];
+      rows.forEach(row => {
+        lines.push([
+          formatCSVNumber(row.time),
+          formatCSVNumber(row.experimental),
+          row.simulated === null ? '' : formatCSVNumber(row.simulated),
+          row.absolute === null ? '' : formatCSVNumber(row.absolute),
+          row.relative === null ? '' : formatCSVNumber(row.relative)
+        ].join(separator));
+      });
+      downloadCSVFile('CaCO3_HCl_bao_cao_doi_chieu.csv', lines.join('\r\n') + '\r\n');
+    }
+
+    function parseExperimentalCSV(text) {
+      const lines = text.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/).map(line => line.trim()).filter(Boolean);
+      if (!lines.length) throw new Error('Tệp CSV đang trống.');
+      if (/^sep=./i.test(lines[0])) lines.shift();
+      if (!lines.length) throw new Error('Không tìm thấy hàng tiêu đề CSV.');
+
+      const delimiter = lines[0].includes(';') ? ';' : lines[0].includes('\t') ? '\t' : ',';
+      const cells = line => line.split(delimiter).map(cell => cell.trim().replace(/^"|"$/g, '')).filter(cell => cell !== '');
+      const header = cells(lines[0]).map(cell => cell.toLowerCase());
+      if (header.length !== 2 || header[0] !== 'time_s' || !['co2_ml', 'co2_thuc_nghiem_ml'].includes(header[1])) {
+        throw new Error('Tiêu đề cần có hai cột: time_s và co2_ml (đơn vị giây, mL).');
+      }
+
+      const points = [];
+      let previousTime = -Infinity;
+      for (let i = 1; i < lines.length; i++) {
+        const row = cells(lines[i]);
+        const values = row.map(value => /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i.test(value) ? Number(value.replace(',', '.')) : NaN);
+        if (values.length !== 2 || values.some(value => !Number.isFinite(value) || value < 0)) {
+          throw new Error('Dòng ' + (i + 1) + ': cần thời gian và thể tích là số hữu hạn, không âm.');
+        }
+        if (values[0] <= previousTime) {
+          throw new Error('Thời gian phải tăng dần và không được trùng nhau (lỗi ở dòng ' + (i + 1) + ').');
+        }
+        previousTime = values[0];
+        points.push({ time: values[0], volume: values[1] });
+        if (points.length > 20000) throw new Error('Tệp vượt quá giới hạn 20.000 điểm dữ liệu.');
+      }
+      if (!points.length) throw new Error('CSV chưa có dòng dữ liệu hợp lệ.');
+      return points;
+    }
+
+    function renderCSVComparison() {
+      const status = document.getElementById('csv-status');
+      const count = document.getElementById('csv-count');
+      const maeEl = document.getElementById('csv-mae');
+      const mapeEl = document.getElementById('csv-mape');
+      const maxEl = document.getElementById('csv-max-error');
+      const tbody = document.getElementById('csv-table-body');
+      const reportButton = document.getElementById('csv-export-report');
+      const rows = getComparisonRows();
+      let mae = 0, mape = 0, maxError = 0, comparable = 0, relativeCount = 0;
+
+      rows.forEach(row => {
+        if (row.absolute === null) return;
+        comparable++;
+        mae += (row.absolute - mae) / comparable;
+        maxError = Math.max(maxError, row.absolute);
+        if (row.relative !== null) {
+          relativeCount++;
+          mape += (row.relative - mape) / relativeCount;
+        }
+      });
+
+      if (status) status.textContent = csvMessage || (experimentalPoints.length ? 'Đã nạp ' + experimentalPoints.length + ' điểm thực nghiệm' : 'Chưa nạp dữ liệu thực nghiệm');
+      if (count) count.textContent = experimentalPoints.length ? comparable + '/' + experimentalPoints.length : '—';
+      if (maeEl) maeEl.textContent = comparable ? mae.toFixed(3).replace('.', ',') : '—';
+      if (mapeEl) mapeEl.textContent = relativeCount ? mape.toFixed(2).replace('.', ',') : '—';
+      if (maxEl) maxEl.textContent = comparable ? maxError.toFixed(3).replace('.', ',') : '—';
+      if (reportButton) reportButton.disabled = experimentalPoints.length === 0;
+
+      if (!tbody) return;
+      if (!experimentalPoints.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="csv-empty">Chưa có dữ liệu thực nghiệm. Nạp một tệp CSV để bắt đầu đối chiếu.</td></tr>';
+        document.getElementById('csv-table-note').textContent = 'Mẫu cột: time_s;;;co2_ml. Thời gian tính bằng giây, thể tích CO₂ tính bằng mL.';
+        return;
+      }
+
+      const shown = rows.slice(0, 200);
+      tbody.innerHTML = shown.map(row => {
+        const fmt = value => value === null ? '—' : value.toFixed(3).replace('.', ',');
+        const pct = row.relative === null ? '—' : row.relative.toFixed(2).replace('.', ',');
+        return '<tr>' +
+          '<td>' + fmt(row.time) + '</td>' +
+          '<td>' + fmt(row.experimental) + '</td>' +
+          '<td>' + fmt(row.simulated) + '</td>' +
+          '<td>' + fmt(row.absolute) + '</td>' +
+          '<td>' + pct + '</td>' +
+          '</tr>';
+      }).join('');
+      document.getElementById('csv-table-note').textContent =
+        'Đã so sánh ' + comparable + '/' + experimentalPoints.length +
+        ' mốc nằm trong khoảng thời gian mô phỏng. ' +
+        (experimentalPoints.length > 200 ? 'Bảng hiển thị 200 mốc đầu; xuất CSV chứa toàn bộ dữ liệu.' : 'Dấu — nghĩa là chưa có dữ liệu mô phỏng tại thời điểm đó.');
+    }
+
+    async function importExperimentalCSV(file) {
+      const token = ++csvReadToken;
+      try {
+        if (file.size > 2 * 1024 * 1024) throw new Error('Tệp CSV vượt quá 2 MB.');
+        const points = parseExperimentalCSV(await file.text());
+        if (token !== csvReadToken) return;
+        experimentalPoints = points;
+        csvMessage = 'Nạp thành công ' + points.length + ' điểm dữ liệu.';
+        renderCSVComparison();
+        drawCo2Chart();
+      } catch (error) {
+        if (token !== csvReadToken) return;
+        csvMessage = error instanceof Error ? error.message : 'Không thể đọc tệp CSV.';
+        renderCSVComparison();
+      }
+    }
+
+    document.getElementById('csv-file').addEventListener('change', event => {
+      const file = event.currentTarget.files && event.currentTarget.files[0];
+      event.currentTarget.value = '';
+      if (file) void importExperimentalCSV(file);
+    }, { signal: lifecycleSignal });
+    document.getElementById('csv-clear').addEventListener('click', () => {
+      csvReadToken++;
+      experimentalPoints = [];
+      csvMessage = '';
+      renderCSVComparison();
+      drawCo2Chart();
+    }, { signal: lifecycleSignal });
+    document.getElementById('csv-export-sim').addEventListener('click', () => exportSimulationCSV(true), { signal: lifecycleSignal });
+    document.getElementById('csv-export-sim-standard').addEventListener('click', () => exportSimulationCSV(false), { signal: lifecycleSignal });
+    document.getElementById('csv-export-report').addEventListener('click', exportComparisonCSV, { signal: lifecycleSignal });
+
+    function drawCo2Chart() {
+      const canvas = document.getElementById('co2-chart');
+      if (!canvas) return;
+      const width = Math.max(220, canvas.clientWidth);
+      const height = Math.max(150, canvas.clientHeight);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pixelWidth = Math.round(width * dpr);
+      const pixelHeight = Math.round(height * dpr);
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const pad = { left: 48, right: 14, top: 14, bottom: 32 };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+      const latestSimTime = co2History[co2History.length - 1].time;
+      const latestRealTime = experimentalPoints.length ? experimentalPoints[experimentalPoints.length - 1].time : 0;
+      const realMaxVolume = experimentalPoints.reduce((max, point) => Math.max(max, point.volume), 0);
+      const maxTime = Math.max(10, latestSimTime * 1.08, latestRealTime * 1.08);
+      const maxVolume = Math.max(10, state.maxCo2ML * 1.08, realMaxVolume * 1.08);
+      const x = value => pad.left + (value / maxTime) * plotW;
+      const y = value => pad.top + plotH - (value / maxVolume) * plotH;
+
+      ctx.font = '10px system-ui, sans-serif';
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.fillStyle = '#64748b';
+      for (let i = 0; i <= 4; i++) {
+        const gy = pad.top + plotH * i / 4;
+        const gx = pad.left + plotW * i / 4;
+        ctx.beginPath(); ctx.moveTo(pad.left, gy); ctx.lineTo(width - pad.right, gy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(gx, pad.top); ctx.lineTo(gx, pad.top + plotH); ctx.stroke();
+        ctx.textAlign = 'right';
+        ctx.fillText((maxVolume * (1 - i / 4)).toFixed(0).replace('.', ','), pad.left - 8, gy + 3);
+        ctx.textAlign = 'center';
+        ctx.fillText((maxTime * i / 4).toFixed(1).replace('.', ','), gx, height - 12);
+      }
+      ctx.textAlign = 'left';
+      ctx.fillText('CO₂ · mL', 7, 11);
+      ctx.textAlign = 'center';
+      ctx.fillText('Thời gian mô phỏng · s', pad.left + plotW / 2, height - 1);
+
+      ctx.save();
+      ctx.beginPath(); ctx.rect(pad.left, pad.top, plotW, plotH); ctx.clip();
+      ctx.strokeStyle = '#0d9488';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      co2History.forEach((point, index) => {
+        if (index === 0) ctx.moveTo(x(point.time), y(point.volume));
+        else ctx.lineTo(x(point.time), y(point.volume));
+      });
+      ctx.stroke();
+      const last = co2History[co2History.length - 1];
+      ctx.fillStyle = '#0d9488';
+      ctx.beginPath(); ctx.arc(x(last.time), y(last.volume), 3.5, 0, Math.PI * 2); ctx.fill();
+
+      if (experimentalPoints.length) {
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        experimentalPoints.forEach((point, index) => {
+          if (index === 0) ctx.moveTo(x(point.time), y(point.volume));
+          else ctx.lineTo(x(point.time), y(point.volume));
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#f59e0b';
+        experimentalPoints.forEach(point => {
+          ctx.beginPath();
+          ctx.arc(x(point.time), y(point.volume), 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+      ctx.restore();
+    }
+
+    function updateReadouts() {
+      const volL = state.co2VolML / 1000;
+      const mol = state.reactedCaco3Mol;
+      const pct = state.maxCo2ML > 0 ? Math.min(100, (state.co2VolML / state.maxCo2ML) * 100) : 0;
+      const nCaCO3 = state.caco3MassG / MOLAR_MASS_CACO3;
+      const nHClInitial = state.hclMolarity * (state.hclVolumeMl / 1000);
+      const nHClAdded = nHClInitial * state.hclAddedRatio;
+      const caco3Remaining = Math.max(0, state.caco3MassG - state.reactedCaco3Mol * MOLAR_MASS_CACO3);
+      const hclRemaining = Math.max(0, nHClAdded - 2 * state.reactedCaco3Mol);
+      const dispensedVolumeL = (state.hclVolumeMl / 1000) * state.hclAddedRatio;
+      const currentHclConcentration = state.hclAddedRatio > 0
+        ? hclRemaining / Math.max(dispensedVolumeL, 1e-9)
+        : state.hclMolarity;
+      const vi = (value, digits) => Number(value).toFixed(digits).replace('.', ',');
+
+      document.getElementById('readout-vol-ml').textContent = vi(state.co2VolML, 1) + ' mL';
+      document.getElementById('readout-vol-l').textContent = vi(volL, 4) + ' L';
+      document.getElementById('readout-mol-co2').textContent = vi(mol, 4);
+      document.getElementById('readout-mol-co2-display').textContent = vi(mol, 4) + ' mol';
+      document.getElementById('readout-vol-l-display').textContent = vi(volL, 4) + ' L';
+      document.getElementById('readout-ca-remain-card').textContent = vi(caco3Remaining, 2);
+      document.getElementById('readout-hcl-current').textContent = 'HCl: ' + vi(currentHclConcentration, 3) + ' M';
+      document.getElementById('readout-initial-rate').textContent = state.initialRateMLPerS === null ? '—' : vi(state.initialRateMLPerS, 2);
+      document.getElementById('readout-initial-rate-note').textContent = state.initialRateMLPerS === null ? 'Đang chờ dữ liệu giây đầu' : 'Ước tính từ giây đầu của mô phỏng';
+      document.getElementById('readout-max-co2-card').textContent = vi(state.maxCo2ML, 1) + ' mL';
+      document.getElementById('readout-progress').textContent = Math.round(pct);
+      document.getElementById('readout-progress-label').textContent = Math.round(pct) + '%';
+      document.getElementById('progress-bar').style.width = pct.toFixed(1) + '%';
+      document.getElementById('readout-time').textContent = vi(reactionElapsed, 1) + ' s';
+      document.getElementById('readout-max-co2').textContent = vi(state.maxCo2ML, 1) + ' mL';
+      document.getElementById('readout-ca-start').textContent = vi(nCaCO3, 5) + ' mol';
+      document.getElementById('readout-ca-remain').textContent = vi(caco3Remaining, 3) + ' g';
+      document.getElementById('readout-hcl-start').textContent = vi(nHClInitial, 4) + ' mol';
+      document.getElementById('readout-hcl-remain').textContent = vi(hclRemaining, 4) + ' mol';
+      document.getElementById('readout-rate').textContent = vi(state.currentRateMolS * gasMolarVolumeL() * 1000, 3) + ' mL/s';
+      document.getElementById('limiting-note').textContent = state.limitingAgent;
+      updateEnvironmentSummary();
+      renderSimulationData();
+      drawCo2Chart();
+    }
+
+    // =========================================================
+    // 8. ANIMATION & PHYSICS LOOP
+    // =========================================================
+    const clock = new THREE.Clock();
+    let dropPhase = 0;
+    let animationFrameId = 0;
+    let simulationDisposed = false;
+
+    function animate() {
+      if (simulationDisposed) return;
+      animationFrameId = requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Smooth camera interpolation
+      camCtrl.target.lerp(camCtrl.goalTarget, 0.1);
+      camCtrl.spherical.radius += (camCtrl.goalSpherical.radius - camCtrl.spherical.radius) * 0.1;
+      camCtrl.spherical.phi += (camCtrl.goalSpherical.phi - camCtrl.spherical.phi) * 0.1;
+      camCtrl.spherical.theta += (camCtrl.goalSpherical.theta - camCtrl.spherical.theta) * 0.1;
+
+      camera.position.setFromSpherical(camCtrl.spherical).add(camCtrl.target);
+      camera.lookAt(camCtrl.target);
+
+      // Stopcock visual rotation (0 = closed horizontal, Math.PI/2 = open vertical)
+      const targetRot = state.stopcockOpen ? Math.PI / 2 : 0;
+      stopcockPivot.rotation.z += (targetRot - stopcockPivot.rotation.z) * 0.18;
+
+      // Reaction progression: HCl enters through the existing stopcock, then
+      // reacts according to the CaCO3 kinetic model used in KHKT-lab-3d.
+      const simDt = dt * state.speed;
+      const isDripping = state.stopcockOpen && state.hclAddedRatio < 1 && !state.reactionDone;
+      if (isDripping) {
+        state.hclAddedRatio = Math.min(1, state.hclAddedRatio + simDt * 0.09);
+      }
+
+      const hasStarted = state.hclAddedRatio > 0 && !state.reactionDone;
+      if (hasStarted) {
+        reactionElapsed += simDt;
+        const initialCaCO3 = state.caco3MassG / MOLAR_MASS_CACO3;
+        const initialHCl = state.hclMolarity * (state.hclVolumeMl / 1000);
+        const hclAddedMol = initialHCl * state.hclAddedRatio;
+        const freeHCl = Math.max(0, hclAddedMol - 2 * state.reactedCaco3Mol);
+        const dispensedVolumeL = Math.max(1e-9, (state.hclVolumeMl / 1000) * state.hclAddedRatio);
+        const currentAcidConcentration = freeHCl / dispensedVolumeL;
+        const remainingSolidFraction = Math.max(0, 1 - state.reactedCaco3Mol / Math.max(initialCaCO3, 1e-12));
+        const areaFactor = 2 / state.particleDiameterMm;
+        const rate = REACTION_RATE_K * (state.caco3MassG / 2) * areaFactor *
+          currentAcidConcentration * Math.pow(remainingSolidFraction, 2 / 3) * temperatureRateFactor();
+        const limitingExtent = Math.min(initialCaCO3, initialHCl / 2);
+        const targetExtent = limitingExtent * 0.995;
+        const availableExtent = Math.min(initialCaCO3, hclAddedMol / 2);
+        const reactionRoom = Math.max(0, Math.min(targetExtent, availableExtent) - state.reactedCaco3Mol);
+        const delta = Math.min(Math.max(0, rate) * simDt, reactionRoom);
+
+        state.currentRateMolS = rate;
+        state.reactedCaco3Mol += delta;
+        state.co2VolML = state.reactedCaco3Mol * gasMolarVolumeL() * 1000;
+        if (state.initialRateMLPerS === null && reactionElapsed >= 1) {
+          state.initialRateMLPerS = state.co2VolML / Math.max(reactionElapsed, 1e-9);
+        }
+
+        if (reactionElapsed - lastChartSample >= 0.1) {
+          const last = co2History[co2History.length - 1];
+          if (!last || last.time !== reactionElapsed) co2History.push({ time: reactionElapsed, volume: state.co2VolML });
+          lastChartSample = reactionElapsed;
+          if (experimentalPoints.length) renderCSVComparison();
+        }
+
+        if (state.reactedCaco3Mol >= targetExtent - 1e-12) {
+          state.reactionDone = true;
+          state.stopcockOpen = false;
+          state.currentRateMolS = 0;
+          updateStopcockUI();
+          const last = co2History[co2History.length - 1];
+          if (!last || last.time !== reactionElapsed) co2History.push({ time: reactionElapsed, volume: state.co2VolML });
+          renderCSVComparison();
+        }
+      } else {
+        state.currentRateMolS = 0;
+      }
+
+      const progressRatio = state.maxCo2ML > 0 ? Math.min(1, state.co2VolML / state.maxCo2ML) : 0;
+      const isReactingNow = hasStarted && state.currentRateMolS > 1e-12;
+
+      // Update funnel liquid level
+      const remFunnel = Math.max(0.05, 1 - state.hclAddedRatio);
+      funnelLiquid.visible = state.hclAddedRatio < 0.98;
+      funnelLiquid.scale.set(remFunnel, remFunnel * 1.1, remFunnel);
+      funnelLiquid.position.y = 0.85 + remFunnel * 0.33;
+
+      // Update falling droplet
+      if (isDripping) {
+        droplet.visible = true;
+        dropPhase = (dropPhase + dt * 2.4 * state.speed) % 1;
+        droplet.position.y = 2.45 - dropPhase * 1.45;
+      } else {
+        droplet.visible = false;      }
+
+      // Update flask liquid & CaCO3 solid pile
+      let liqTopY = 0.92;
+      if (state.hclAddedRatio > 0.01) {
+        flaskLiquid.visible = true;
+        const liqScaleY = 0.15 + state.hclAddedRatio * 1.25;
+        flaskLiquid.scale.set(1, liqScaleY, 1);
+        flaskLiquid.position.y = 0.86 + (0.28 * liqScaleY) / 2;
+        liqTopY = 0.86 + 0.28 * liqScaleY;
+      } else {
+        flaskLiquid.visible = false;
+      }
+
+      // Effervescent foam layer on top of reacting liquid
+      if (isReactingNow) {
+        foamLayer.visible = true;
+        foamLayer.position.y = liqTopY + 0.015;
+        const pulse = 0.96 + Math.sin(elapsed * 9.0) * 0.06;
+        foamLayer.scale.set(pulse, 1 + Math.sin(elapsed * 12.0) * 0.25, pulse);
+      } else {
+        foamLayer.visible = false;
+      }
+
+      // Shrink CaCO3 pile & granules based on initial mass & reacted fraction
+      const nCaCO3Total = state.caco3MassG / MOLAR_MASS_CACO3;
+      const nReacted = state.reactedCaco3Mol;
+      const caRemain = Math.max(0.03, 1 - nReacted / Math.max(nCaCO3Total, 1e-6));
+      const massScale = 0.85 + (state.caco3MassG / 0.40) * 0.16;
+      const sXZ = massScale * (0.45 + 0.55 * Math.cbrt(caRemain));
+      const sY = massScale * (0.35 + 0.65 * Math.pow(caRemain, 0.7));
+      caco3Group.scale.set(sXZ, sY, sXZ);
+      // Keep bottom of bed anchored at bottom of flask (y = 1.35 - 0.485)
+      caco3Group.position.y = 1.35 - 0.485 * (1 - sY);
+      splashGroup.visible = state.hclAddedRatio > 0.02;
+
+      // Update water & gas inside inverted 100 mL graduated cylinder
+      const gasFraction = Math.min(0.95, state.co2VolML / 100); // 100 mL max scale
+      const usableH = cylHeight - 0.12;
+      const waterH = Math.max(0.08, usableH * (1 - gasFraction));
+      cylWater.scale.y = waterH / (cylHeight - 0.08);
+      cylWater.position.y = waterH / 2;
+      cylMeniscus.position.y = waterH;
+
+      if (gasFraction > 0.01) {
+        cylGas.visible = true;
+        const gasH = usableH * gasFraction;
+        cylGas.scale.y = gasH / 0.01;
+        cylGas.position.y = waterH + gasH / 2;
+      } else {
+        cylGas.visible = false;
+      }
+
+      // Animate Vigorous Flask Effervescence Bubbles (rising from CaCO3 into neck)
+      flaskBubbles.forEach((b) => {
+        if (isReactingNow) {
+          b.mesh.visible = true;
+          b.t = (b.t + dt * 1.9 * b.speedMul * state.speed) % 1;
+          const swirl = Math.sin(b.t * 8 + elapsed * 4) * 0.03;
+          b.mesh.position.set(
+            flaskX + b.xOff * (1 - b.t * 0.55) + swirl,
+            0.92 + b.t * 0.85,
+            b.zOff * (1 - b.t * 0.55)
+          );
+        } else {
+          b.mesh.visible = false;
+        }
+      });
+
+      // Animate CO2 Gas Pulses traveling along Yellow Delivery Tube
+      tubeBubbles.forEach((b) => {
+        if (isReactingNow) {
+          b.mesh.visible = true;
+          b.t = (b.t + dt * 0.85 * state.speed) % 1;
+          const pt = tubeCurve.getPointAt(b.t);
+          b.mesh.position.copy(pt);
+        } else {
+          b.mesh.visible = false;
+        }
+      });
+
+      // Animate Vigorous Cylinder Rising Gas Bubbles
+      cylBubbles.forEach((b) => {
+        if (isReactingNow) {
+          b.mesh.visible = true;
+          b.t = (b.t + dt * 1.65 * b.speedMul * state.speed) % 1;
+          const wobble = Math.sin(b.t * 10 + elapsed * 5) * 0.02;
+          b.mesh.position.set(
+            b.xOff + wobble,
+            0.08 + b.t * Math.max(0.1, waterH - 0.10),
+            b.zOff
+          );
+        } else {
+          b.mesh.visible = false;
+        }
+      });
+
+      // Animate Molecule Mode
+      if (state.mode === 'molecule') {
+        molCaCO3.rotation.y = elapsed * 0.5;
+        molHCl1.rotation.z = Math.sin(elapsed * 1.5) * 0.25;
+        molHCl2.rotation.z = -Math.sin(elapsed * 1.5) * 0.25;
+        molCO2.position.y = 2.45 + Math.sin(elapsed * 2.0) * 0.12;
+        molCO2.rotation.y = elapsed * 0.8;
+        molH2O.rotation.y = -elapsed * 0.6;
+        molCaCl2.rotation.y = elapsed * 0.4;
+      }
+
+      updateReadouts();
+      updateLabels();
+      renderer.render(scene, camera);
+    }
+
+    // Keep the 3D card balanced with the controls panel while guaranteeing a safe canvas height.
+    const controlsPanel = document.querySelector('.controls');
+    const visualCard = document.getElementById('visual-card');
+    const visualCardHead = visualCard.querySelector('.visual-card-head');
+    const visualPanel = document.getElementById('canvas-container');
+    let resizeFrame = 0;
+    let lastRenderW = 0;
+    let lastRenderH = 0;
+    function applyRendererSize() {
+      const rect = visualPanel.getBoundingClientRect();
+      const width = Math.max(1, Math.round(rect.width || visualPanel.clientWidth));
+      const height = Math.max(1, Math.round(rect.height || visualPanel.clientHeight));
+      if (!width || !height) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(dpr);
+      if (width !== lastRenderW || height !== lastRenderH) {
+        lastRenderW = width;
+        lastRenderH = height;
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height, false);
+
+        if (state.mode === 'molecule') fitMoleculeCamera();
+        else if (camCtrl.activePreset === 'overview') fitOverviewCamera();
+      }
+    }
+    function syncPanelHeights() {
+      if (resizeFrame) cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(() => {
+        if (window.matchMedia('(max-width: 760px)').matches) {
+          visualCard.style.height = 'auto';
+          visualPanel.style.height = '400px';
+          visualPanel.style.minHeight = '400px';
+        } else {
+          const headHeight = visualCardHead ? Math.ceil(visualCardHead.getBoundingClientRect().height) : 48;
+          const minCardHeight = headHeight + 380 + 48; // header + min canvas height + padding/gap
+          const controlsHeight = Math.round(controlsPanel.getBoundingClientRect().height);
+          const targetCardHeight = Math.max(minCardHeight, controlsHeight || 0);
+          visualCard.style.height = targetCardHeight + 'px';
+          visualPanel.style.minHeight = '380px';
+          visualPanel.style.height = '';
+        }
+        applyRendererSize();
+      });
+    }
+    const layoutResizeObserver = new ResizeObserver(syncPanelHeights);
+    layoutResizeObserver.observe(controlsPanel);
+    layoutResizeObserver.observe(visualPanel);
+    window.addEventListener('resize', syncPanelHeights, { signal: lifecycleSignal });
+    syncPanelHeights();
+
+    function disposeSimulation() {
+      if (simulationDisposed) return;
+      simulationDisposed = true;
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      if (resizeFrame) cancelAnimationFrame(resizeFrame);
+      layoutResizeObserver.disconnect();
+      lifecycleAbortController.abort();
+
+      const disposedGeometries = new Set();
+      const disposedMaterials = new Set();
+      const disposedTextures = new Set();
+      scene.traverse((object) => {
+        if (object.geometry && !disposedGeometries.has(object.geometry)) {
+          disposedGeometries.add(object.geometry);
+          object.geometry.dispose();
+        }
+        const materials = Array.isArray(object.material)
+          ? object.material
+          : (object.material ? [object.material] : []);
+        materials.forEach((material) => {
+          if (disposedMaterials.has(material)) return;
+          disposedMaterials.add(material);
+          Object.values(material).forEach((value) => {
+            if (value && value.isTexture && !disposedTextures.has(value)) {
+              disposedTextures.add(value);
+              value.dispose();
+            }
+          });
+          material.dispose();
+        });
+      });
+      renderer.renderLists.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    }
+    window.addEventListener('pagehide', disposeSimulation, { once: true });
+
+    applyRendererSize();
+
+    setCameraPreset('overview');
+    camCtrl.target.copy(camCtrl.goalTarget);
+    camCtrl.spherical.copy(camCtrl.goalSpherical);
+    camera.position.setFromSpherical(camCtrl.spherical).add(camCtrl.target);
+    camera.lookAt(camCtrl.target);
+    updateStopcockUI();
+    updateEnvironmentSummary();
+    renderCSVComparison();
+    renderSimulationData(true);
+    updateReadouts();
+    animate();
+  </script>
+</body>
+</html>
