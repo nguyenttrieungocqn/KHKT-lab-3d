@@ -1494,44 +1494,44 @@
     }
 
     btnStopcock.addEventListener('click', toggleStopcock, { signal: lifecycleSignal });
-    document.getElementById('btn-reset').addEventListener('click', resetSimulation);
+    document.getElementById('btn-reset').addEventListener('click', resetSimulation, { signal: lifecycleSignal });
 
     document.getElementById('slider-caco3').addEventListener('input', (e) => {
       state.caco3MassG = parseFloat(e.target.value);
       document.getElementById('val-caco3').textContent = state.caco3MassG.toFixed(2) + ' g';
       resetSimulation();
-    });
+    }, { signal: lifecycleSignal });
 
     document.getElementById('slider-hcl').addEventListener('input', (e) => {
       state.hclMolarity = parseFloat(e.target.value);
       document.getElementById('val-hcl').textContent = state.hclMolarity.toFixed(1) + ' M';
       resetSimulation();
-    });
+    }, { signal: lifecycleSignal });
 
     document.getElementById('slider-hcl-volume').addEventListener('input', (e) => {
       state.hclVolumeMl = parseFloat(e.target.value);
       resetSimulation();
-    });
+    }, { signal: lifecycleSignal });
 
     document.getElementById('select-particle-size').addEventListener('change', (e) => {
       state.particleDiameterMm = parseFloat(e.target.value);
       resetSimulation();
-    });
+    }, { signal: lifecycleSignal });
 
     document.getElementById('slider-temperature').addEventListener('input', (e) => {
       state.temperatureC = parseFloat(e.target.value);
       resetSimulation();
-    });
+    }, { signal: lifecycleSignal });
 
     document.getElementById('select-pressure').addEventListener('change', (e) => {
       state.pressureBar = parseFloat(e.target.value);
       resetSimulation();
-    });
+    }, { signal: lifecycleSignal });
 
     document.getElementById('slider-speed').addEventListener('input', (e) => {
       state.speed = parseFloat(e.target.value);
       document.getElementById('val-speed').textContent = state.speed.toFixed(1) + 'x';
-    });
+    }, { signal: lifecycleSignal });
 
     document.querySelectorAll('.cam-btn').forEach(btn => {
       btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam), { signal: lifecycleSignal });
@@ -1540,7 +1540,7 @@
     document.getElementById('btn-toggle-labels').addEventListener('click', () => {
       state.showLabels = !state.showLabels;
       updateLabels();
-    });
+    }, { signal: lifecycleSignal });
 
     const btnApp = document.getElementById('btn-mode-apparatus');
     const btnMol = document.getElementById('btn-mode-molecule');
@@ -1791,17 +1791,17 @@
       const file = event.currentTarget.files && event.currentTarget.files[0];
       event.currentTarget.value = '';
       if (file) void importExperimentalCSV(file);
-    });
+    }, { signal: lifecycleSignal });
     document.getElementById('csv-clear').addEventListener('click', () => {
       csvReadToken++;
       experimentalPoints = [];
       csvMessage = '';
       renderCSVComparison();
       drawCo2Chart();
-    });
-    document.getElementById('csv-export-sim').addEventListener('click', () => exportSimulationCSV(true));
-    document.getElementById('csv-export-sim-standard').addEventListener('click', () => exportSimulationCSV(false));
-    document.getElementById('csv-export-report').addEventListener('click', exportComparisonCSV);
+    }, { signal: lifecycleSignal });
+    document.getElementById('csv-export-sim').addEventListener('click', () => exportSimulationCSV(true), { signal: lifecycleSignal });
+    document.getElementById('csv-export-sim-standard').addEventListener('click', () => exportSimulationCSV(false), { signal: lifecycleSignal });
+    document.getElementById('csv-export-report').addEventListener('click', exportComparisonCSV, { signal: lifecycleSignal });
 
     function drawCo2Chart() {
       const canvas = document.getElementById('co2-chart');
